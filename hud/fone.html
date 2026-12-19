@@ -1,0 +1,650 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>TORRE · fone</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#070906">
+<style>
+  :root {
+    --fundo: #070906; --painel: rgba(20, 28, 14, .62);
+    --verde: #8dff6a; --verde-2: #4fbf3a; --verde-3: #1f3d18;
+    --ambar: #ffb12a; --vermelho: #ff5a3c; --texto: #d6f5c6; --apagado: #6d8a5f;
+    --mono: "DejaVu Sans Mono", "Roboto Mono", "Liberation Mono", ui-monospace, monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { background: var(--fundo); color: var(--texto); font-family: var(--mono); }
+  body { min-height: 100vh; padding: max(10px, env(safe-area-inset-top)) 10px 18px;
+         background: radial-gradient(ellipse at 50% 0%, rgba(80, 140, 40, .14), transparent 60%),
+           repeating-linear-gradient(0deg, rgba(141, 255, 106, .03) 0 1px, transparent 1px 34px),
+           repeating-linear-gradient(90deg, rgba(141, 255, 106, .03) 0 1px, transparent 1px 34px), var(--fundo); }
+  body::before { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 50;
+                 background: repeating-linear-gradient(0deg, rgba(0,0,0,.2) 0 1px, transparent 1px 3px); }
+  body.embutido { padding-top: 10px; }
+  .app { max-width: 560px; margin: 0 auto; display: flex; flex-direction: column; gap: 10px; }
+
+  header { display: flex; align-items: center; gap: 10px; padding: 4px 2px 8px; border-bottom: 1px solid var(--verde-3); }
+  .voltar { color: var(--apagado); text-decoration: none; font-size: 12px; letter-spacing: .15em; padding: 6px 4px; }
+  .marca { font-size: 17px; letter-spacing: .4em; color: var(--verde); text-shadow: 0 0 10px rgba(141,255,106,.6); }
+  .marca small { font-size: 9px; letter-spacing: .3em; color: var(--apagado); display: block; margin-top: 2px; }
+  .luz { width: 9px; height: 9px; border-radius: 50%; background: #253321; flex: none; margin-left: auto; }
+  .luz.on { background: var(--verde); box-shadow: 0 0 8px var(--verde); }
+  .luz.err { background: var(--vermelho); box-shadow: 0 0 8px var(--vermelho); }
+
+  .painel { position: relative; background: var(--painel); border: 1px solid rgba(141,255,106,.14); padding: 12px 12px 13px; }
+  .painel::before, .painel::after { content: ""; position: absolute; width: 12px; height: 12px; border: 2px solid var(--verde); opacity: .8; }
+  .painel::before { top: -2px; left: -2px; border-right: 0; border-bottom: 0; }
+  .painel::after { bottom: -2px; right: -2px; border-left: 0; border-top: 0; }
+  .titulo { font-size: 10px; letter-spacing: .32em; color: var(--apagado); margin-bottom: 10px; display: flex; justify-content: space-between; gap: 8px; }
+  .titulo b { color: var(--verde-2); font-weight: normal; letter-spacing: .12em; }
+  .obs { font-size: 10.5px; color: var(--apagado); line-height: 1.5; margin-top: 8px; letter-spacing: .03em; }
+
+  /* status */
+  .nome { font-size: 18px; color: var(--verde); letter-spacing: .12em; text-shadow: 0 0 10px rgba(141,255,106,.4); }
+  .nome.fora { color: var(--vermelho); text-shadow: none; }
+  .bat { display: flex; align-items: center; gap: 10px; margin: 10px 0 4px; }
+  .pilha { width: 150px; height: 22px; border: 2px solid var(--verde-2); padding: 2px; display: flex; gap: 2px; position: relative; }
+  .pilha::after { content: ""; position: absolute; right: -7px; top: 5px; width: 4px; height: 8px; background: var(--verde-2); }
+  .pilha i { flex: 1; background: var(--verde-3); }
+  .pilha i.on { background: var(--verde); box-shadow: 0 0 6px rgba(141,255,106,.6); }
+  .pilha.meia i.on { background: var(--ambar); } .pilha.fim { border-color: var(--vermelho); animation: piscar 1s steps(2) infinite; }
+  .pilha.fim i.on { background: var(--vermelho); }
+  .bat-txt { font-size: 22px; color: var(--verde); } .bat-txt.meia { color: var(--ambar); } .bat-txt.fim { color: var(--vermelho); }
+  .info { font-size: 11px; color: var(--apagado); letter-spacing: .1em; }
+
+  /* controles */
+  button { font-family: var(--mono); color: var(--verde); background: rgba(10, 16, 8, .85); border: 1px solid rgba(141,255,106,.35);
+           padding: 11px 8px; font-size: 11.5px; letter-spacing: .15em; cursor: pointer; touch-action: manipulation; transition: background .15s, box-shadow .15s; }
+  button:active, button.apertou { background: rgba(141,255,106,.22); box-shadow: 0 0 14px rgba(141,255,106,.4) inset; }
+  button.ativo { background: rgba(141,255,106,.16); border-color: var(--verde); box-shadow: 0 0 12px rgba(141,255,106,.35) inset; color: #eaffdf; }
+  button.ativo::before { content: "▶ "; color: var(--ambar); }
+  button:disabled { opacity: .3; }
+  .linha { display: grid; grid-template-columns: 1fr 44px 1.4fr 44px; gap: 8px; align-items: center; margin: 8px 0; }
+  .linha > span:first-child { font-size: 11px; letter-spacing: .12em; color: var(--apagado); }
+  .linha button { padding: 8px 0; font-size: 17px; }
+  .barra { height: 10px; background: #121a0e; position: relative; }
+  .barra div { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, var(--verde-2), var(--verde)); box-shadow: 0 0 8px rgba(141,255,106,.5); transition: width .3s; }
+  .barra.ambar div { background: linear-gradient(90deg, #a86b10, var(--ambar)); }
+  .barra span { position: absolute; right: 0; top: -15px; font-size: 10px; color: var(--texto); letter-spacing: .1em; }
+  .grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+  .perfis { display: flex; flex-direction: column; gap: 8px; }
+  .perfis button { text-align: left; display: flex; flex-direction: column; gap: 4px; }
+  .perfis button.ativo::before { content: none; }
+  .perfis button.ativo { border-left: 4px solid var(--ambar); }
+  .perfis button.ativo small::after { content: "  ◄ EM USO"; color: var(--ambar); letter-spacing: .15em; }
+  html { scrollbar-color: var(--verde-2) var(--fundo); scrollbar-width: thin; }
+  .perfis button small { font-size: 10px; letter-spacing: .04em; color: var(--apagado); }
+  .dupla { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .chave { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 9px; font-size: 11.5px; letter-spacing: .05em; }
+  .chave button { min-width: 76px; }
+  .chave button.ligado { color: var(--fundo); background: var(--verde); box-shadow: 0 0 10px rgba(141,255,106,.5); }
+  .anc { display: flex; align-items: center; gap: 12px; }
+  .anc .selo { border: 2px solid var(--apagado); color: var(--apagado); padding: 5px 10px; letter-spacing: .25em; font-size: 13px; }
+
+  /* resposta (última linha do terminal) */
+  .retorno { font-size: 11.5px; min-height: 1.6em; color: var(--apagado); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .retorno.ok { color: var(--verde); } .retorno.erro { color: var(--vermelho); } .retorno.info { color: var(--ambar); }
+
+  /* som: gráfico da curva, espectro, faixas e a conta */
+  .grafico { position: relative; margin: 2px 0 6px; }
+  #curva { width: 100%; height: 240px; display: block; background: rgba(4, 8, 3, .75); border: 1px solid rgba(141,255,106,.12);
+           touch-action: none; cursor: crosshair; }
+  .leitura { position: absolute; left: 34px; top: 6px; font-size: 10.5px; color: var(--texto); background: rgba(7,9,6,.85);
+             padding: 2px 6px; letter-spacing: .03em; pointer-events: none; max-width: calc(100% - 70px); }
+  .legenda { display: flex; flex-wrap: wrap; gap: 3px 12px; font-size: 9.5px; color: var(--apagado); margin-bottom: 10px; }
+  .legenda .l-curva { color: var(--verde); } .legenda .l-filtro { color: var(--ambar); }
+  .legenda .l-med { color: #5fae4a; } .legenda .l-antes { color: #d9c08a; }
+  .ideia { font-size: 11.5px; color: var(--texto); line-height: 1.55; margin: 10px 0 4px; border-left: 2px solid var(--ambar); padding-left: 9px; }
+  .faixas-dica { display: flex; gap: 10px; align-items: center; justify-content: space-between; font-size: 10.5px;
+                 color: var(--apagado); margin-top: 8px; line-height: 1.45; }
+  .faixas-dica button { flex: none; padding: 7px 9px; font-size: 10px; }
+  details.conta { margin-top: 10px; border-top: 1px dashed var(--verde-3); padding-top: 9px; }
+  details.conta summary { cursor: pointer; font-size: 11px; letter-spacing: .1em; color: var(--verde); }
+  .conta .f { margin-top: 14px; }
+  .conta .f > b { color: var(--verde); font-weight: normal; letter-spacing: .1em; font-size: 11.5px; }
+  .conta code { color: var(--ambar); font-size: 10.5px; word-break: break-all; }
+  .conta pre { font: 10.5px/1.6 var(--mono); color: var(--texto); background: rgba(0,0,0,.4); padding: 8px 9px; overflow-x: auto;
+               margin-top: 6px; border-left: 2px solid var(--verde-3); }
+  .conta p { font-size: 11px; line-height: 1.55; color: var(--texto); margin-top: 7px; }
+  .conta p b { color: var(--verde); font-weight: normal; }
+  /* nível em dB */
+  .spl { display: flex; align-items: baseline; gap: 10px; }
+  .spl-num { font-size: 46px; color: var(--verde); text-shadow: 0 0 14px rgba(141,255,106,.5); min-width: 2.1em; line-height: 1; }
+  .spl-num.atencao { color: var(--ambar); text-shadow: 0 0 14px rgba(255,177,42,.45); }
+  .spl-num.perigo { color: var(--vermelho); text-shadow: 0 0 14px rgba(255,90,60,.5); }
+  .spl-un { font-size: 12px; letter-spacing: .15em; color: var(--texto); }
+  .spl-un small { display: block; font-size: 9.5px; color: var(--apagado); letter-spacing: .08em; margin-top: 4px; }
+  .regua { position: relative; margin: 30px 0 26px; height: 12px; }
+  .regua .zonas { position: absolute; inset: 0; opacity: .85;
+                  background: linear-gradient(90deg, #1f4d18 0%, #3c8f2c 42.86%, #8a6a12 42.86%, #b5860f 64.29%, #7a2416 64.29%, #c0341c 100%); }
+  .regua i { position: absolute; top: -5px; width: 4px; height: 22px; margin-left: -2px; background: #f3ffe9; box-shadow: 0 0 10px #fff;
+             transition: left .25s; }
+  .regua span { position: absolute; top: 16px; font-size: 9px; color: var(--apagado); transform: translateX(-50%); }
+  .regua em { position: absolute; top: -15px; font-size: 8.5px; font-style: normal; letter-spacing: .12em; transform: translateX(-50%); }
+  .seguro { font-size: 11.5px; color: var(--texto); line-height: 1.5; }
+  .maximo { font-size: 11.5px; color: var(--texto); line-height: 1.5; margin-top: 6px; padding-left: 9px; border-left: 2px solid var(--verde-3); }
+  .maximo b { color: var(--ambar); font-weight: normal; }
+  .medidas { font-size: 11px; color: var(--apagado); margin-top: 8px; letter-spacing: .04em; }
+  .medidas b { color: var(--texto); font-weight: normal; }
+  .medidas .clip { color: var(--vermelho); animation: piscar 1s steps(2) infinite; margin-left: 6px; }
+  .conta-db { font: 10.5px/1.6 var(--mono); color: var(--texto); background: rgba(0,0,0,.4); padding: 8px 9px; margin-top: 8px;
+              border-left: 2px solid var(--verde-3); white-space: pre-wrap; }
+  .ref { text-align: center; font-size: 13px; color: var(--verde); }
+  #pin { position: fixed; inset: 0; z-index: 40; background: rgba(7, 9, 6, .97); display: none; place-items: center; padding: 24px; }
+  #pin.aberto { display: grid; }
+  .cofre { width: 100%; max-width: 340px; text-align: center; }
+  .cofre p { font-size: 12px; color: var(--apagado); line-height: 1.6; margin: 14px 0 18px; }
+  .cofre input { width: 100%; background: #0c120a; border: 1px solid var(--verde-2); color: var(--verde); font: 34px var(--mono);
+                 letter-spacing: .6em; text-align: center; padding: 12px 0 12px .6em; outline: none; }
+  @keyframes piscar { 50% { opacity: .35; } }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <a class="voltar" id="voltar" href="celular">◄ CELULAR</a>
+    <div class="marca">FONE<small>CONFIGURAÇÃO · TORRE</small></div>
+    <span class="luz" id="link"></span>
+  </header>
+
+  <div class="retorno" id="retorno">—</div>
+
+  <section class="painel">
+    <div class="titulo">STATUS <b id="codec">—</b></div>
+    <div class="nome" id="nome">—</div>
+    <div class="bat"><div class="pilha" id="pilha"></div><span class="bat-txt" id="bat">--</span></div>
+    <div class="dupla" style="margin-top:10px">
+      <button data-acao="fone:conectar" id="b-conectar">CONECTAR</button>
+      <button data-acao="fone:desconectar" id="b-desconectar">DESCONECTAR</button>
+    </div>
+  </section>
+
+  <section class="painel">
+    <div class="titulo">VOLUME <b>fone e música</b></div>
+    <div class="linha"><span>FONE</span><button data-passo="fone:volume" data-d="-5">−</button>
+      <div class="barra"><div id="v-fone" style="width:0"></div><span id="t-fone">--</span></div><button data-passo="fone:volume" data-d="5">+</button></div>
+    <div class="linha"><span>MÚSICA</span><button data-acao="vol-">−</button>
+      <div class="barra ambar"><div id="v-mus" style="width:0"></div><span id="t-mus">--</span></div><button data-acao="vol+">+</button></div>
+    <div class="chave"><span>MUDO (fone inteiro)</span><button data-acao="fone:mudo" id="b-mudo">OFF</button></div>
+  </section>
+
+  <section class="painel">
+    <div class="titulo">SOM <b id="som-modo">equalizador da música</b></div>
+    <div class="grafico"><canvas id="curva"></canvas><div class="leitura" id="leitura">toque ou passe o mouse no gráfico para ler os dB</div></div>
+    <div class="legenda" id="legenda"><span class="l-curva">━ curva do modo (calculada)</span><span class="l-filtro">┄ cada filtro</span>
+      <span class="l-med">▮ música agora (medida)</span><span class="l-antes">— música sem o modo (calculada)</span></div>
+    <div class="grade" id="eqs"></div>
+    <div class="ideia" id="ideia"></div>
+    <div class="faixas-dica" id="faixas-dica"></div>
+    <details class="conta"><summary>VER A CONTA ▸ o que cada filtro faz, matematicamente</summary><div id="conta-corpo"></div></details>
+    <div class="obs">Vale para a música que a Torre toca. Muda na hora, sem parar a faixa.</div>
+  </section>
+
+  <section class="painel">
+    <div class="titulo">NÍVEL <b id="nivel-fonte">dB no ouvido</b></div>
+    <div class="spl"><span class="spl-num" id="spl">--</span><span class="spl-un">dB SPL<small id="spl-sub">estimativa no ouvido</small></span></div>
+    <div class="regua"><div class="zonas"></div><i id="spl-marca" style="left:0"></i>
+      <em style="left:21%;color:#7fd36a">CONFORTÁVEL</em><em style="left:53.5%;color:var(--ambar)">ATENÇÃO</em><em style="left:82%;color:var(--vermelho)">PERIGO</em>
+      <span style="left:0">40</span><span style="left:28.57%">60</span><span style="left:42.86%">70</span><span style="left:64.29%">85</span><span style="left:85.71%">100</span><span style="left:100%">110</span></div>
+    <div class="seguro" id="seguro">--</div>
+    <div class="maximo" id="maximo"></div>
+    <div class="medidas">RMS <b id="m-rms">--</b> · dB(A) <b id="m-dba">--</b> · PICO <b id="m-pico">--</b><span id="clip"></span></div>
+    <div class="conta-db" id="conta-db">--</div>
+    <div class="linha"><span>REFERÊNCIA DO FONE</span><button data-passo="fone:spl" data-d="-1">−</button>
+      <div class="ref" id="t-ref">--</div><button data-passo="fone:spl" data-d="1">+</button></div>
+    <div class="obs">A Torre escuta o sinal que vai para o fone (nada é gravado), mede o nível com ponderação A (o jeito que o ouvido
+      sente as frequências) e soma o volume do fone. A <b>referência</b> é quantos dB o fone faz com o sinal no máximo (0 dBFS)
+      e volume 100%: 100 dB é o limite europeu para fones de música (EN 50332); fones comuns ficam entre 95 e 110. Se souber
+      o do seu, ajuste. No Bluetooth quem aplica o volume é o próprio fone, então é uma aproximação. Mede tudo que sai no
+      fone, inclusive a voz da Torre.</div>
+  </section>
+
+  <section class="painel">
+    <div class="titulo">MODO <b>perfil bluetooth</b></div>
+    <div class="perfis" id="perfis"><div class="obs">fone desconectado</div></div>
+    <div class="obs">LIGAÇÃO liga o microfone do fone, mas o som de música fica bem pior. A Torre continua ouvindo pelo microfone do PC.</div>
+  </section>
+
+  <section class="painel">
+    <div class="titulo">ANC <b>cancelamento de ruído</b></div>
+    <div class="anc"><span class="selo">N/D</span>
+      <div class="obs" style="margin:0">O <span id="anc-nome">fone</span> não deixa o PC controlar ANC: pelo Bluetooth ele só oferece áudio, controle de mídia e ligação (e uma porta serial com protocolo fechado do fabricante). Se ele tiver ANC, é pelo botão do próprio fone.</div></div>
+  </section>
+
+  <section class="painel">
+    <div class="titulo">TORRE <b>voz e avisos</b></div>
+    <div class="linha"><span>VOZ</span><button data-passo="fone:voz" data-d="-10">−</button>
+      <div class="barra"><div id="v-voz" style="width:0"></div><span id="t-voz">--</span></div><button data-passo="fone:voz" data-d="10">+</button></div>
+    <div class="linha"><span>MÚSICA QUANDO ELA FALA</span><button data-passo="fone:abaixar" data-d="-5">−</button>
+      <div class="barra ambar"><div id="v-abx" style="width:0"></div><span id="t-abx">--</span></div><button data-passo="fone:abaixar" data-d="5">+</button></div>
+    <div class="chave"><span>Pausar a música se o fone desconectar</span><button id="b-pausar" data-chave="pausar_ao_desconectar">--</button></div>
+    <div class="chave"><span>Avisar bateria baixa (15% e 5%)</span><button id="b-aviso" data-chave="aviso_bateria">--</button></div>
+  </section>
+</div>
+
+<div id="pin"><div class="cofre">
+  <div class="marca">TORRE</div>
+  <p>CÓDIGO DE ACESSO<br>o PIN aparece no cockpit da Torre, no PC<br>(embaixo do painel TERMINAL)</p>
+  <input id="pin-in" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="····">
+</div></div>
+
+<script src="eq.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;");
+let PIN = localStorage.getItem("torre-pin") || "", E = null, online = false, ultimoOk = 0, eqsVistos = "", perfisVistos = "";
+if (window.top !== window) { document.body.classList.add("embutido"); $("voltar").style.visibility = "hidden"; }  // dentro do cockpit
+for (let i = 0; i < 10; i++) $("pilha").appendChild(document.createElement("i"));
+
+$("pin-in").addEventListener("input", e => { if (e.target.value.length === 4) { PIN = e.target.value; localStorage.setItem("torre-pin", PIN); e.target.value = ""; $("pin").classList.remove("aberto"); buscar(); } });
+
+async function mandar(acao, botao) {
+  if (navigator.vibrate) navigator.vibrate(20);
+  if (botao) { botao.classList.add("apertou"); setTimeout(() => botao.classList.remove("apertou"), 350); }
+  try {
+    const r = await fetch("comando", { method: "POST", headers: { "X-Pin": PIN || (E && E.pin_local) || "" }, body: JSON.stringify({ acao }) });
+    if (r.status === 401) { $("pin").classList.add("aberto"); $("pin-in").focus(); return; }
+    const j = await r.json();
+    if (j.linha) { $("retorno").textContent = `${j.linha.cmd} ${j.linha.msg}`; $("retorno").className = "retorno " + j.linha.status; }
+    buscar();
+  } catch { $("retorno").textContent = "sem link com a Torre"; $("retorno").className = "retorno erro"; }
+}
+document.addEventListener("click", e => {
+  const b = e.target.closest("button");
+  if (!b || b.disabled || !E) return;
+  if (b.dataset.acao) return mandar(b.dataset.acao, b);
+  if (b.dataset.passo) {  // − / + : manda o valor novo
+    const lim = { "fone:volume": [0, 100], "fone:voz": [10, 100], "fone:abaixar": [0, 70], "fone:spl": [80, 125] }[b.dataset.passo];
+    const chave = { "fone:voz": "voz", "fone:abaixar": "abaixar", "fone:spl": "spl_ref" }[b.dataset.passo];
+    const atual = (b.dataset.passo === "fone:volume" ? E.fone && E.fone.volume : E.fone_prefs[chave]) || 0;
+    const novo = Math.max(lim[0], Math.min(lim[1], atual + Number(b.dataset.d)));
+    // guarda já o valor novo: cliques rápidos somam, em vez de repetir o mesmo número
+    if (b.dataset.passo === "fone:volume") { if (E.fone) E.fone.volume = novo; } else E.fone_prefs[chave] = novo;
+    pintar();
+    return mandar(`${b.dataset.passo}=${novo}`, b);
+  }
+  if (b.dataset.chave) return mandar(`fone:${b.dataset.chave}=${E.fone_prefs[b.dataset.chave] ? "off" : "on"}`, b);
+});
+
+function barra(id, txt, valor, max, sufixo = "%") { $(id).style.width = Math.max(0, Math.min(100, (valor || 0) / max * 100)) + "%"; $(txt).textContent = valor == null ? "--" : Math.round(valor) + sufixo; }
+
+function pintar() {
+  $("link").className = "luz " + (online ? "on" : "err");
+  if (!E) return;
+  const f = E.fone || {}, p = E.fone_prefs || {}, conectado = !!f.bluetooth, b = conectado ? f.bateria : null;
+  const nivel = b == null ? "" : b <= 15 ? "fim" : b <= 40 ? "meia" : "";
+  $("nome").textContent = conectado ? f.saida.toUpperCase() : (f.ultimo ? `${f.ultimo.toUpperCase()} · DESCONECTADO` : "SEM FONE");
+  $("nome").className = "nome" + (conectado ? "" : " fora");
+  $("anc-nome").textContent = f.saida && conectado ? f.saida : (f.ultimo || "fone");
+  $("codec").textContent = conectado ? `${f.codec || "?"} · ${f.perfil || ""}` : `som no ${f.saida || "?"}`;
+  $("pilha").className = "pilha " + nivel;
+  [...$("pilha").children].forEach((g, i) => g.className = b != null && i < Math.ceil(b / 10) ? "on" : "");
+  $("bat").textContent = b == null ? "--" : b + "%"; $("bat").className = "bat-txt " + nivel;
+  $("b-conectar").disabled = conectado || !f.ultimo; $("b-desconectar").disabled = !conectado;
+  barra("v-fone", "t-fone", f.volume, 100); barra("v-mus", "t-mus", E.volume, 100);
+  barra("v-voz", "t-voz", p.voz, 100); barra("v-abx", "t-abx", p.abaixar, 70);
+  $("b-mudo").textContent = f.mudo ? "ON" : "OFF"; $("b-mudo").className = f.mudo ? "ligado" : "";
+  [["b-pausar", "pausar_ao_desconectar"], ["b-aviso", "aviso_bateria"]].forEach(([id, k]) => { $(id).textContent = p[k] ? "LIGADO" : "DESLIGADO"; $(id).className = p[k] ? "ligado" : ""; });
+  pintarSom();
+  const chavePerfis = JSON.stringify(f.perfis || []);
+  if (chavePerfis !== perfisVistos) {
+    $("perfis").innerHTML = (f.perfis || []).length ? f.perfis.map(x =>
+      `<button data-acao="fone:perfil=${x.indice}" class="${x.ativo ? "ativo" : ""}">${esc(x.rotulo)}<small>${esc(x.dica)}</small></button>`).join("")
+      : `<div class="obs">fone desconectado</div>`;
+    perfisVistos = chavePerfis;
+  }
+}
+
+async function buscar() {
+  if ($("pin").classList.contains("aberto")) return;
+  try {
+    const r = await fetch("estado.json", { cache: "no-store", headers: { "X-Pin": PIN } });
+    if (r.status === 401) { online = false; pintar(); $("pin").classList.add("aberto"); $("pin-in").focus(); return; }
+    const novo = await r.json();
+    if (arrastando != null && E) novo.fone_prefs = E.fone_prefs;   // não desfaz a faixa que está sendo arrastada
+    E = novo; online = true; ultimoOk = Date.now();
+    if (E.term && E.term.length && $("retorno").textContent === "—") { const l = E.term[E.term.length - 1]; $("retorno").textContent = `${l.cmd} ${l.msg}`; $("retorno").className = "retorno " + l.status; }
+  } catch { online = Date.now() - ultimoOk < 3000; }
+  pintar();
+}
+// ================================================================ SOM
+const TEM_EQ = typeof EQ !== "undefined";
+const cv = $("curva"), ctx = cv.getContext("2d");
+const FMIN = 20, FMAX = 20000, DBMIN = -20, DBMAX = 15, SMIN = -90, SMAX = 0, MG = { e: 30, d: 30, c: 10, b: 18 };
+const FREQS = Array.from({ length: 260 }, (_, i) => FMIN * Math.pow(FMAX / FMIN, i / 259));
+const COR = { verde: "#8dff6a", ambar: "#ffb12a", apagado: "#6d8a5f", texto: "#d6f5c6", antes: "#d9c08a", vermelho: "#ff5a3c" };
+let previa = null, arrastando = null, cursorX = null, ultimoEnvio = 0, espectro = null, picoBanda = null, NIV = null, contaVista = "";
+
+// números do jeito brasileiro: vírgula e sinal de menos de verdade
+const num = (v, d = 1) => (v < 0 ? "−" : "") + Math.abs(v).toFixed(d).replace(".", ",");
+const sinal = (v, d = 1) => (v > 0.0005 ? "+" : v < -0.0005 ? "−" : "") + Math.abs(v).toFixed(d).replace(".", ",");
+const hz = f => f >= 1000 ? `${num(f / 1000, f % 1000 ? 1 : 0)} kHz` : `${Math.round(f)} Hz`;
+
+function modoAtual() { return (E && E.fone_prefs && E.fone_prefs.eq) || "normal"; }
+function filtrosDe(id) {
+  if (!E || !E.eq_modos) return [];
+  if (id === "personalizado") return E.faixas_hz.map((f, i) => ({ t: "pico", f, g: E.fone_prefs.faixas[i], q: 1.41 }));
+  const m = E.eq_modos.find(m => m.id === id);
+  return m ? m.filtros : [];
+}
+const compressorDe = fs => fs.find(f => f.t === "compressor");
+const ffmpegDe = f => ({ graves: `bass=f=${f.f}:g=${f.g}`, agudos: `treble=f=${f.f}:g=${f.g}`, pico: `equalizer=f=${f.f}:t=q:w=${f.q ?? 1}:g=${f.g}`,
+  "passa-alta": `highpass=f=${f.f}`, compressor: `acompressor=threshold=${f.limiar}:ratio=${f.razao}:attack=${f.ataque}:release=${f.soltura}:makeup=${f.ganho}` }[f.t]);
+
+function medidas() {
+  const r = cv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+  if (cv.width !== Math.round(r.width * dpr) || cv.height !== Math.round(r.height * dpr)) { cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr); }
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return { w: r.width, h: r.height };
+}
+const xDeF = (f, w) => MG.e + (w - MG.e - MG.d) * Math.log(f / FMIN) / Math.log(FMAX / FMIN);
+const fDeX = (x, w) => FMIN * Math.pow(FMAX / FMIN, (x - MG.e) / (w - MG.e - MG.d));
+const yDeDb = (v, h) => MG.c + (h - MG.c - MG.b) * (DBMAX - v) / (DBMAX - DBMIN);
+const dbDeY = (y, h) => DBMAX - (y - MG.c) * (DBMAX - DBMIN) / (h - MG.c - MG.b);
+const yDeS = (s, h) => MG.c + (h - MG.c - MG.b) * (SMAX - Math.max(SMIN, s)) / (SMAX - SMIN);
+function linha(x0, y0, x1, y1) { ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); }
+function tracar(pontos, cor, larg, tracejado = [], brilho = 0) {
+  ctx.save(); ctx.strokeStyle = cor; ctx.lineWidth = larg; ctx.setLineDash(tracejado); ctx.shadowColor = cor; ctx.shadowBlur = brilho;
+  ctx.beginPath(); pontos.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.stroke(); ctx.restore();
+}
+
+function desenhar() {
+  if (!E || !TEM_EQ || !E.eq_modos) return;
+  const { w, h } = medidas(), fs = filtrosDe(modoAtual()), comp = compressorDe(fs);
+  ctx.clearRect(0, 0, w, h);
+  if (comp) return desenharCompressor(comp, w, h);
+  ctx.font = "9px 'DejaVu Sans Mono', monospace"; ctx.lineWidth = 1;
+  for (const f of [50, 100, 200, 500, 1000, 2000, 5000, 10000]) {
+    const x = xDeF(f, w); ctx.strokeStyle = "rgba(141,255,106,.07)"; linha(x, MG.c, x, h - MG.b);
+    ctx.fillStyle = COR.apagado; ctx.textAlign = "center"; ctx.fillText(f >= 1000 ? f / 1000 + "k" : f, x, h - 5);
+  }
+  for (const v of [-18, -12, -6, 0, 6, 12]) {
+    const y = yDeDb(v, h); ctx.strokeStyle = v === 0 ? "rgba(141,255,106,.32)" : "rgba(141,255,106,.07)"; linha(MG.e, y, w - MG.d, y);
+    ctx.fillStyle = COR.apagado; ctx.textAlign = "right"; ctx.fillText((v > 0 ? "+" : "") + v, MG.e - 4, y + 3);
+  }
+  ctx.textAlign = "left"; ctx.fillStyle = "rgba(95,174,74,.75)";
+  for (const s of [-80, -60, -40, -20]) ctx.fillText(s, w - MG.d + 3, yDeS(s, h) + 3);
+  ctx.fillText("dBFS", w - MG.d + 1, h - 5); ctx.fillStyle = COR.apagado; ctx.fillText("dB", 4, MG.c + 2);
+  const curvaEm = f => EQ.curva(fs, [f])[0];
+  // espectro medido da música (1/3 de oitava) e, por cima, como ela seria sem o modo (medido − curva)
+  if (espectro) {
+    const antes = [];
+    EQ.TERCOS.forEach((fc, i) => {
+      const x0 = xDeF(fc / 1.1225, w), x1 = xDeF(fc * 1.1225, w), y = yDeS(espectro[i], h);
+      ctx.fillStyle = "rgba(79,191,58,.30)"; ctx.fillRect(x0 + 1, y, Math.max(1, x1 - x0 - 2), h - MG.b - y);
+      ctx.fillStyle = "rgba(141,255,106,.75)"; ctx.fillRect(x0 + 1, yDeS(picoBanda[i], h), Math.max(1, x1 - x0 - 2), 1.5);
+      if (fs.length) antes.push([xDeF(fc, w), yDeS(espectro[i] - curvaEm(fc), h)]);
+    });
+    if (antes.length) tracar(antes, COR.antes, 1.2, [3, 3]);
+  }
+  if (previa && previa !== modoAtual()) {
+    const fp = filtrosDe(previa);
+    if (!compressorDe(fp)) { const c = EQ.curva(fp, FREQS); tracar(FREQS.map((fr, i) => [xDeF(fr, w), yDeDb(c[i], h)]), "rgba(234,255,223,.55)", 1.5, [6, 4]); }
+  }
+  const total = EQ.curva(fs, FREQS);
+  tracar(FREQS.map((fr, i) => [xDeF(fr, w), yDeDb(total[i], h)]), COR.verde, 2.2, [], 8);
+  if (fs.length > 1) fs.filter(f => !(f.t === "pico" && !f.g)).forEach(f => {
+    const c = EQ.curva([f], FREQS); tracar(FREQS.map((fr, i) => [xDeF(fr, w), yDeDb(c[i], h)]), "rgba(255,177,42,.9)", 1.2, [4, 4]);
+  });
+  // bolinhas das 9 faixas (arrastáveis)
+  const pers = modoAtual() === "personalizado";
+  E.faixas_hz.forEach((f, i) => {
+    ctx.beginPath(); ctx.arc(xDeF(f, w), yDeDb(E.fone_prefs.faixas[i], h), arrastando === i ? 8 : pers ? 6 : 4, 0, 2 * Math.PI);
+    ctx.fillStyle = pers ? (arrastando === i ? COR.ambar : "rgba(7,9,6,.9)") : "rgba(7,9,6,.6)"; ctx.fill();
+    ctx.strokeStyle = pers ? COR.verde : "rgba(141,255,106,.35)"; ctx.lineWidth = 1.5; ctx.stroke();
+  });
+  if (cursorX != null) {
+    const f = Math.max(FMIN, Math.min(FMAX, fDeX(cursorX, w))), v = curvaEm(f);
+    ctx.strokeStyle = "rgba(255,177,42,.6)"; ctx.setLineDash([2, 3]); linha(cursorX, MG.c, cursorX, h - MG.b); ctx.setLineDash([]);
+    let txt = `${hz(f)} → ${sinal(v, 2)} dB`;
+    if (arrastando != null) txt = `faixa ${hz(E.faixas_hz[arrastando])}: ${sinal(E.fone_prefs.faixas[arrastando], 1)} dB · solte para salvar`;
+    else if (espectro) { const b = EQ.TERCOS.findIndex(c => f >= c / 1.1225 && f < c * 1.1225); if (b >= 0) txt += ` · música ${num(espectro[b], 0)} dBFS`; }
+    $("leitura").textContent = txt;
+  }
+}
+
+// modo noite: o compressor não mexe nas frequências, mexe no NÍVEL. Gráfico: entra (dBFS) → sai (dBFS).
+function desenharCompressor(c, w, h) {
+  const L0 = -60, L1 = 0, X = v => MG.e + (w - MG.e - MG.d) * (v - L0) / (L1 - L0), Y = v => MG.c + (h - MG.c - MG.b) * (L1 - v) / (L1 - L0);
+  ctx.font = "9px 'DejaVu Sans Mono', monospace"; ctx.lineWidth = 1;
+  for (let v = -60; v <= 0; v += 10) {
+    ctx.strokeStyle = "rgba(141,255,106,.07)"; linha(X(v), MG.c, X(v), h - MG.b); linha(MG.e, Y(v), w - MG.d, Y(v));
+    ctx.fillStyle = COR.apagado; ctx.textAlign = "center"; ctx.fillText(v, X(v), h - 5); ctx.textAlign = "right"; ctx.fillText(v, MG.e - 4, Y(v) + 3);
+  }
+  ctx.textAlign = "right"; ctx.fillStyle = COR.texto; ctx.fillText("entra (dBFS) →", X(-1), h - MG.b - 5);
+  ctx.textAlign = "left"; ctx.fillText("↑ sai (dBFS)", X(-59), MG.c + 22);
+  tracar([[X(L0), Y(L0)], [X(L1), Y(L1)]], "rgba(234,255,223,.35)", 1, [5, 4]);             // sem compressor: sai = entra
+  const T = EQ.dB(c.limiar); ctx.strokeStyle = "rgba(255,177,42,.55)"; ctx.setLineDash([3, 3]); linha(X(T), MG.c, X(T), h - MG.b); ctx.setLineDash([]);
+  ctx.fillStyle = COR.ambar; ctx.fillText(`limiar ${num(T, 1)}`, X(T) + 4, MG.c + 10);
+  const pts = []; for (let v = L0; v <= L1; v += 0.5) pts.push([X(v), Y(Math.min(L1, EQ.compressorDb(v, c)))]);
+  tracar(pts, COR.verde, 2.2, [], 8);
+  if (NIV && !NIV.parado) {   // a música medida já saiu do compressor: acha quanto entrou (a curva só sobe, dá para inverter)
+    let lo = -90, hi = 20; for (let k = 0; k < 40; k++) { const m = (lo + hi) / 2; EQ.compressorDb(m, c) < NIV.rms ? lo = m : hi = m; }
+    ctx.beginPath(); ctx.arc(X(Math.max(L0, lo)), Y(Math.max(L0, NIV.rms)), 5, 0, 2 * Math.PI); ctx.fillStyle = COR.ambar; ctx.fill();
+  }
+  if (cursorX != null) {
+    const v = Math.max(L0, Math.min(L1, L0 + (cursorX - MG.e) / (w - MG.e - MG.d) * (L1 - L0))), s = EQ.compressorDb(v, c);
+    ctx.strokeStyle = "rgba(255,177,42,.6)"; ctx.setLineDash([2, 3]); linha(cursorX, MG.c, cursorX, h - MG.b); ctx.setLineDash([]);
+    $("leitura").textContent = `entra ${num(v, 1)} → sai ${num(s, 1)} dBFS (${sinal(s - v, 1)} dB)`;
+  }
+}
+
+function contaBiquad(f, i) {
+  const c = EQ.coef(f), P = c.passos, [b0, b1, b2] = c.b, [a0, a1, a2] = c.a, v = x => num(x, 6);
+  const FORM = {
+    graves: [["b₀", "A[(A+1) − (A−1)cos ω₀ + βα]", b0], ["b₁", "2A[(A−1) − (A+1)cos ω₀]", b1], ["b₂", "A[(A+1) − (A−1)cos ω₀ − βα]", b2],
+             ["a₀", "(A+1) + (A−1)cos ω₀ + βα", a0], ["a₁", "−2[(A−1) + (A+1)cos ω₀]", a1], ["a₂", "(A+1) + (A−1)cos ω₀ − βα", a2]],
+    agudos: [["b₀", "A[(A+1) + (A−1)cos ω₀ + βα]", b0], ["b₁", "−2A[(A−1) + (A+1)cos ω₀]", b1], ["b₂", "A[(A+1) + (A−1)cos ω₀ − βα]", b2],
+             ["a₀", "(A+1) − (A−1)cos ω₀ + βα", a0], ["a₁", "2[(A−1) − (A+1)cos ω₀]", a1], ["a₂", "(A+1) − (A−1)cos ω₀ − βα", a2]],
+    pico: [["b₀", "1 + α·A", b0], ["b₁", "−2·cos ω₀", b1], ["b₂", "1 − α·A", b2], ["a₀", "1 + α/A", a0], ["a₁", "−2·cos ω₀", a1], ["a₂", "1 − α/A", a2]],
+    "passa-alta": [["b₀", "(1 + cos ω₀)/2", b0], ["b₁", "−(1 + cos ω₀)", b1], ["b₂", "(1 + cos ω₀)/2", b2], ["a₀", "1 + α", a0], ["a₁", "−2·cos ω₀", a1], ["a₂", "1 − α", a2]],
+  }[f.t];
+  const oitavas = 2 / Math.LN2 * Math.asinh(1 / (2 * P.q));
+  const ideia = {
+    graves: `Prateleira baixa: multiplica a amplitude por ${num(10 ** (f.g / 20), 2)} (${sinal(f.g)} dB) bem abaixo de ${f.f} Hz; em ${f.f} Hz dá a metade em dB (${sinal(f.g / 2)} dB); bem acima, não mexe.`,
+    agudos: `Prateleira alta: multiplica a amplitude por ${num(10 ** (f.g / 20), 2)} (${sinal(f.g)} dB) bem acima de ${hz(f.f)}; em ${hz(f.f)} dá a metade em dB (${sinal(f.g / 2)} dB); bem abaixo, não mexe.`,
+    pico: `Sino: ${sinal(f.g)} dB exatamente em ${hz(f.f)}, caindo dos dois lados. Q = ${num(P.q, 2)} → largura de ${num(oitavas, 2)} oitava (até onde o efeito cai à metade, em dB).`,
+    "passa-alta": `Deixa passar o que está acima de ${f.f} Hz; abaixo, corta 12 dB a cada oitava (filtro de 2ª ordem). Em ${f.f} Hz: −3 dB.`,
+  }[f.t];
+  const linhas = [
+    `f₀ = ${f.f} Hz${f.g != null ? ` · G = ${sinal(f.g)} dB` : ""} · Q = ${num(P.q, 3)} · fs = 48000`,
+    ...(f.t !== "passa-alta" ? [`A  = 10^(G/40)     = 10^(${num(f.g, 1)}/40) = ${num(P.A, 4)}`] : []),
+    `ω₀ = 2π·f₀/fs      = ${v(P.w0)} rad`,
+    `α  = sen(ω₀)/(2Q)  = ${v(P.alfa)}`,
+    ...(P.beta != null ? [`β  = √(2A)         = ${num(P.beta, 4)}`] : []),
+    ...FORM.map(([n, form, val]) => `${n} = ${form.padEnd(30)} = ${v(val)}`),
+    `H(z) = (b₀ + b₁z⁻¹ + b₂z⁻²) / (a₀ + a₁z⁻¹ + a₂z⁻²),  z = e^(jω),  ω = 2π·f/fs`,
+    `ganho(f) = 20·log₁₀ |H(e^(jω))|`,
+  ];
+  const ef = [50, 100, 300, 1000, 3000, 10000].map(fr => `${hz(fr)} <b>${sinal(EQ.respostaDb(c, fr), 2)}</b>`).join(" · ");
+  return `<div class="f"><b>${i + 1} · ${EQ.NOMES[f.t]}</b> <code>${esc(ffmpegDe(f))}</code><p>${ideia}</p><pre>${linhas.join("\n")}</pre><p>Resultado em dB: ${ef}</p></div>`;
+}
+
+function contaCompressor(f, i) {
+  const T = EQ.dB(f.limiar), J = EQ.dB(Math.sqrt(2.82843)), M = EQ.dB(f.ganho), det = EQ.detectorDb(f.ataque, f.soltura);
+  const ex = [-36, -24, -18, -12, -6].map(x => `entra ${num(x, 0)} → sai <b>${num(EQ.compressorDb(x, f), 1)}</b>`).join(" · ");
+  const linhas = [
+    `T = 20·log₁₀(${f.limiar})        = ${num(T, 2)} dBFS   (limiar)`,
+    `R = ${f.razao}:1                        (acima do limiar, ${f.razao} dB que entram viram 1 dB)`,
+    `joelho = ±20·log₁₀(√2,828)  = ±${num(J, 2)} dB   (curva suave em volta do limiar)`,
+    `M = 20·log₁₀(${f.ganho})            = ${sinal(M, 2)} dB      (ganho de compensação)`,
+    `detector: sobe em ${f.ataque} ms, desce em ${f.soltura} ms → num som contínuo enxerga ${sinal(det, 2)} dB acima do RMS`,
+    ``,
+    `comp(x) = x                        se x < T − joelho`,
+    `comp(x) = T + (x − T)/R            se x > T + joelho`,
+    `comp(x) = Hermite(x)               no joelho (liga as duas retas sem quina)`,
+    `saída = entrada + [comp(entrada + det) − (entrada + det)] + M`,
+  ];
+  return `<div class="f"><b>${i + 1} · ${EQ.NOMES.compressor}</b> <code>${esc(ffmpegDe(f))}</code><p>Não mexe nas frequências: mexe no volume conforme o próprio volume. O que passa do limiar é encolhido; no fim tudo sobe ${sinal(M, 1)} dB. Resultado: picos menores e partes baixas mais audíveis (bom para ouvir baixinho à noite).</p><pre>${linhas.join("\n")}</pre><p>Som contínuo, em dBFS: ${ex}</p><p>Conferido medindo o ffmpeg com tons: diferença máxima de 0,04 dB.</p></div>`;
+}
+
+function montarConta(fs) {
+  if (!fs.length) return `<p>Sem filtro: H(z) = 1, ganho de 0 dB em todas as frequências. O som sai exatamente como veio.</p>`;
+  const ativos = fs.filter(f => !(f.t === "pico" && !f.g));
+  let html = compressorDe(fs) ? "" : `<p>A música passa pelos filtros um depois do outro. Em cada frequência, o ganho total em dB é a <b>soma</b> dos ganhos de cada filtro (multiplicar amplitudes = somar logaritmos). Taxa de amostragem: fs = 48 000 amostras por segundo.</p>`;
+  if (!ativos.length) html += `<p>Todas as faixas estão em 0 dB: cada uma tem H(z) = 1, então nada muda.</p>`;
+  ativos.forEach(f => { html += f.t === "compressor" ? contaCompressor(f, fs.indexOf(f)) : contaBiquad(f, fs.indexOf(f)); });
+  if (!compressorDe(fs) && ativos.length) html += `<p>O que o computador faz em cada amostra x[n] (48 000 vezes por segundo, em cada canal):<br><b>y[n] = (b₀·x[n] + b₁·x[n−1] + b₂·x[n−2] − a₁·y[n−1] − a₂·y[n−2]) / a₀</b><br>Conferido medindo o próprio ffmpeg com tons puros: diferença máxima de 0,06 dB.</p>`;
+  return html;
+}
+
+function pintarSom() {
+  if (!E.eq_modos || !TEM_EQ) {   // Torre ainda com o código antigo
+    $("eqs").innerHTML = (E.eqs || []).map(([k, nome]) => `<button data-acao="fone:eq=${k}" class="${k === E.fone_prefs.eq ? "ativo" : ""}">${esc(nome)}</button>`).join("");
+    $("ideia").textContent = "Para ver o gráfico e as faixas, reinicie a Torre: diga “Torre, reiniciar”.";
+    return;
+  }
+  const id = modoAtual(), fs = filtrosDe(id), modo = E.eq_modos.find(m => m.id === id) || E.eq_modos[0];
+  const chave = JSON.stringify([id, E.eq_modos.map(m => m.id)]);
+  if (chave !== eqsVistos) {
+    $("eqs").innerHTML = E.eq_modos.map(m => `<button data-acao="fone:eq=${m.id}" data-previa="${m.id}" class="${m.id === id ? "ativo" : ""}">${esc(m.rotulo)}</button>`).join("");
+    eqsVistos = chave;
+  }
+  $("som-modo").textContent = modo.rotulo;
+  $("ideia").textContent = modo.ideia;
+  $("legenda").style.visibility = compressorDe(fs) ? "hidden" : "visible";
+  $("faixas-dica").innerHTML = compressorDe(fs)
+    ? `<span>No modo noite o gráfico mostra o volume, não as frequências: quanto entra × quanto sai. A linha tracejada é “sem compressor”; o ponto âmbar é a música agora.</span>`
+    : id === "personalizado"
+    ? `<span>${E.faixas_hz.map((f, i) => `${f >= 1000 ? f / 1000 + "k" : f} ${sinal(E.fone_prefs.faixas[i], 1)}`).join(" · ")}</span><button data-acao="fone:zerar">ZERAR</button>`
+    : `<span>Arraste uma bolinha do gráfico para subir ou descer aquela faixa: vira PERSONALIZADO (9 faixas, −12 a +12 dB).</span>`;
+  const conta = JSON.stringify(fs);
+  if (conta !== contaVista) { $("conta-corpo").innerHTML = montarConta(fs); contaVista = conta; }
+  desenhar();
+}
+
+// prévia: passar o mouse num modo desenha a curva dele tracejada antes de escolher
+$("eqs").addEventListener("mouseover", e => { const b = e.target.closest("[data-previa]"); previa = b ? b.dataset.previa : null; desenhar(); });
+$("eqs").addEventListener("mouseleave", () => { previa = null; desenhar(); });
+
+// arrastar as faixas no gráfico
+function posicao(e) { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }
+function enviarFaixa(i, g, final) {
+  const agora = Date.now();
+  if (!final && agora - ultimoEnvio < 90) return;
+  ultimoEnvio = agora;
+  fetch("comando", { method: "POST", headers: { "X-Pin": PIN || (E && E.pin_local) || "" }, body: JSON.stringify({ acao: `fone:faixa=${i}:${g}${final ? "" : ":q"}` }) })
+    .then(r => r.ok ? r.json() : null).then(j => { if (final && j && j.linha) { $("retorno").textContent = `${j.linha.cmd} ${j.linha.msg}`; $("retorno").className = "retorno " + j.linha.status; } })
+    .catch(() => {});
+}
+function mover(y) {
+  const { w, h } = medidas(), i = arrastando, g = Math.max(-12, Math.min(12, Math.round(dbDeY(y, h) * 2) / 2));
+  cursorX = xDeF(E.faixas_hz[i], w);
+  if (E.fone_prefs.faixas[i] !== g || E.fone_prefs.eq !== "personalizado") {
+    E.fone_prefs.faixas[i] = g; E.fone_prefs.eq = "personalizado"; pintarSom(); enviarFaixa(i, g, false);
+  } else desenhar();
+}
+cv.addEventListener("pointerdown", e => {
+  if (!E || !E.eq_modos) return;
+  const [x, y] = posicao(e), { w, h } = medidas();
+  if (!compressorDe(filtrosDe(modoAtual()))) {
+    let melhor = -1, dist = 24;
+    E.faixas_hz.forEach((f, i) => { const d = Math.hypot(xDeF(f, w) - x, (yDeDb(E.fone_prefs.faixas[i], h) - y) * 0.5); if (d < dist) { dist = d; melhor = i; } });
+    if (melhor >= 0) { arrastando = melhor; cv.setPointerCapture(e.pointerId); return mover(y); }
+  }
+  cursorX = x; desenhar();
+});
+cv.addEventListener("pointermove", e => {
+  const [x, y] = posicao(e);
+  if (arrastando != null) return mover(y);
+  if (e.pointerType === "mouse" || e.buttons) { cursorX = x; desenhar(); }
+});
+function soltar() { if (arrastando != null) { const i = arrastando; arrastando = null; enviarFaixa(i, E.fone_prefs.faixas[i], true); pintarSom(); setTimeout(buscar, 300); } }
+cv.addEventListener("pointerup", soltar); cv.addEventListener("pointercancel", soltar);
+cv.addEventListener("pointerleave", e => { if (e.pointerType === "mouse" && arrastando == null) { cursorX = null; $("leitura").textContent = "toque ou passe o mouse no gráfico para ler os dB"; desenhar(); } });
+window.addEventListener("resize", () => desenhar());
+
+// ================================================================ NÍVEL (dB)
+const suave = (velho, novo, k = 0.3) => velho == null || !isFinite(velho) || !isFinite(novo) ? novo : velho + (novo - velho) * k;
+async function lerSom() {
+  try {
+    const r = await fetch("som.json", { cache: "no-store", headers: { "X-Pin": PIN } });
+    if (!r.ok) { NIV = null; espectro = null; return; }
+    const s = await r.json();
+    if (!s.vivo || !s.amostras) { NIV = { parado: true, pico: -120 }; espectro = null; return; }
+    const bin = atob(s.amostras), a = new Int16Array(bin.length >> 1);
+    for (let i = 0; i < a.length; i++) a[i] = (bin.charCodeAt(2 * i) | (bin.charCodeAt(2 * i + 1) << 8)) << 16 >> 16;
+    const x = EQ.analisar(a, s.taxa);
+    espectro = x.bandas.map((v, i) => espectro ? Math.max(v, espectro[i] - 2.5) : v);         // sobe na hora, desce devagar
+    picoBanda = x.bandas.map((v, i) => picoBanda ? Math.max(v, picoBanda[i] - 0.4) : v);
+    NIV = { rms: suave(NIV && NIV.rms, x.rms), dba: suave(NIV && NIV.dba, x.dba), pico: s.pico, parado: x.rms < -85 };
+    if (NIV.parado) espectro = null;
+  } catch { NIV = null; }
+}
+
+// Volume do fone → dB. Quem aplica é o próprio fone, com a curva dele: o PC só manda um degrau de 0 a 127.
+// Com a curva medida (fone-curvas.json) usa os níveis do fone; sem ela, a cúbica do PipeWire (só um palpite).
+function foneDb(f, volF) {
+  const c = f.curva;
+  if (c && f.avrcp != null) {
+    const nivel = Math.min(c.db.length - 1, Math.floor((f.avrcp + 1) / (c.passo || 8))), db = c.db[nivel];
+    const teto = nivel === 0 && !!c.nivel0_teto;
+    return { db, teto, texto: `fone ${volF}% → degrau ${f.avrcp}/127 → nível ${nivel} de ${c.db.length - 1} do ${c.nome} = ` +
+      `${teto ? "no máximo " : ""}${sinal(db)} dB (curva medida com o microfone em ${c.medido_em}` +
+      `${teto ? "; o nível 0 ficou abaixo do que o microfone mede" : ""})` };
+  }
+  const db = EQ.volumeDb(volF);
+  return { db, teto: false, texto: `fone ${volF}% → 60·log₁₀(${num(volF / 100, 2)}) = ${sinal(db)} dB (palpite: curva cúbica do PipeWire; este fone não foi medido)` };
+}
+
+function pintarNivel() {
+  if (!E || !TEM_EQ) return;
+  const f = E.fone || {}, p = E.fone_prefs || {}, ref = p.spl_ref || 100;
+  const volF = f.volume ?? 100, volM = E.volume ?? 100, FD = foneDb(f, volF), dbF = FD.db, dbM = EQ.volumeDb(volM);
+  $("t-ref").textContent = `${ref} dB`;
+  const fs = filtrosDe(modoAtual()), reforco = compressorDe(fs) ? EQ.dB(compressorDe(fs).ganho) : Math.max(0, ...EQ.curva(fs, FREQS));
+  let spl, conta, sub;
+  if (f.mudo) {
+    $("spl").textContent = "MUDO"; $("spl").className = "spl-num"; $("spl-sub").textContent = "o fone está no mudo"; $("spl-marca").style.left = "0%";
+    $("seguro").textContent = "Sem som no fone."; $("conta-db").textContent = "Fone no mudo: nada chega ao ouvido."; $("maximo").textContent = ""; return;
+  }
+  if (NIV && !NIV.parado) {
+    spl = ref + NIV.dba + dbF; sub = "medido agora · estimativa no ouvido";
+    conta = `${ref} (referência) + (${num(NIV.dba)}) dB(A) medido + (${num(dbF)}) fone ${volF}% = ${FD.teto ? "no máximo " : ""}${num(spl)} dB SPL\n` +
+            `${FD.texto}\n` +
+            `a música já entra medida com o volume dela (${volM}% → ${sinal(dbM)} dB) e com o modo de som`;
+  } else {
+    spl = ref - 14 + dbM + dbF; sub = "previsão · nada tocando agora";
+    conta = `previsão para música comum (≈ −14 dBFS RMS):\n${ref} (referência) + (−14) música + (${num(dbM)}) volume ${volM}% + (${num(dbF)}) fone ${volF}% = ${FD.teto ? "no máximo " : ""}${num(spl)} dB SPL\n` +
+            `música ${volM}% → 60·log₁₀(${num(volM / 100, 2)}) = ${sinal(dbM)} dB (o mpv usa curva cúbica: 50% = −18 dB)\n${FD.texto}`;
+  }
+  if (FD.teto) sub += " · fone no nível mínimo: o número é um teto";
+  const folga = reforco + dbM;
+  conta += `\nfolga: reforço máximo do modo (${sinal(reforco)}) + volume da música ${volM}% (${num(dbM)}) = ${sinal(folga)} dB → ` +
+           (folga > 0 ? "os picos podem passar de 0 dBFS e distorcer: baixe a música" : "não distorce");
+  $("spl").textContent = (FD.teto ? "≤" : "") + Math.round(spl); $("spl").className = "spl-num" + (spl >= 85 ? " perigo" : spl >= 70 ? " atencao" : "");
+  $("spl-sub").textContent = sub;
+  $("spl-marca").style.left = Math.max(0, Math.min(100, (spl - 40) / 70 * 100)) + "%";
+  const hs = EQ.horasSeguras(spl), tempo = hs >= 1 ? `${num(hs, hs < 10 ? 1 : 0)} h` : `${Math.round(hs * 60)} min`;
+  $("seguro").innerHTML = spl < 70 ? "Confortável: dá para ouvir o dia todo." :
+    spl < 85 ? `Seguro por mais de 8 h por dia. Limite de referência (NIOSH): 85 dB por 8 h; cada +3 dB corta o tempo pela metade.` :
+    `Seguro por <b>${tempo} por dia</b> nesse nível: 8 / 2^((${num(spl, 0)} − 85)/3). Baixe uns ${Math.ceil(spl - 84)} dB para ficar no limite de 8 h.`;
+  // quanto daria com música e fone em 100%: tira as reduções de volume da conta (mesma música, mesmo modo)
+  const max = spl - dbM - dbF;
+  if (isFinite(max)) {
+    const hm = EQ.horasSeguras(max), tm = hm >= 8 ? "mais de 8 h" : hm >= 1 ? `${num(hm, 1)} h` : `${Math.round(hm * 60)} min`;
+    $("maximo").innerHTML = `No máximo (música e fone em 100%): <b>≈ ${Math.round(max)} dB</b> · seguro por ${tm} por dia<br>` +
+      (dbM >= 0 && dbF >= 0 ? "Música e fone já estão em 100%: o máximo é o que está tocando agora." :
+       `${num(spl, 1)} agora${dbM < 0 ? ` + ${num(-dbM, 1)} (música ${volM}% → 100%)` : ""}${dbF < 0 ? ` + ${num(-dbF, 1)} (fone ${volF}% → 100%)` : ""} = ${num(max, 1)} dB SPL`);
+  } else $("maximo").textContent = "Com a música em 0% não sai som; suba a MÚSICA para ver.";
+  $("m-rms").textContent = NIV && !NIV.parado ? `${num(NIV.rms)} dBFS` : "--";
+  $("m-dba").textContent = NIV && !NIV.parado ? `${num(NIV.dba)} dBFS` : "--";
+  $("m-pico").textContent = NIV && NIV.pico > -119 ? `${num(NIV.pico)} dBFS` : "--";
+  // pico em 0 dBFS sem reforço = a própria gravação já vem no máximo (normal); com reforço do modo passando de 0 = distorce
+  const noLimite = NIV && !NIV.parado && NIV.pico > -0.5;
+  $("clip").textContent = !noLimite ? "" : folga > 0 ? " ⚠ DISTORCENDO: o reforço do modo passa do máximo — baixe a música"
+                                                      : " · pico no máximo da própria gravação (normal em música masterizada)";
+  $("clip").className = noLimite && folga > 0 ? "clip" : "";
+  $("conta-db").textContent = conta;
+}
+
+let lendo = false;
+setInterval(async () => {
+  if (document.hidden || !E || !TEM_EQ || lendo) return;
+  lendo = true; await lerSom(); lendo = false;
+  desenhar(); pintarNivel();
+}, 150);
+setInterval(buscar, 1000); buscar();
+</script>
+</body>
+</html>

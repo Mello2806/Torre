@@ -1,0 +1,16 @@
+# Segredos e dados pessoais: ficam só neste PC
+config.json
+.estado.json
+.papo.json
+torre.log
+.mic-erros.log
+.mpv.sock
+.diario/
+treino/
+musica/
+fone-curvas.json
+.antes-*/
+
+# Grandes ou gerados
+modelos/
+__pycache__/

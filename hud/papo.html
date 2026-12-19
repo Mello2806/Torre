@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>TORRE · bate-papo</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="theme-color" content="#070906">
+<style>
+  :root {
+    --fundo: #070906; --painel: rgba(20, 28, 14, .62);
+    --verde: #8dff6a; --verde-2: #4fbf3a; --verde-3: #1f3d18;
+    --ambar: #ffb12a; --vermelho: #ff5a3c; --texto: #d6f5c6; --apagado: #6d8a5f;
+    --mono: "DejaVu Sans Mono", "Roboto Mono", "Liberation Mono", ui-monospace, monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { background: var(--fundo); color: var(--texto); font-family: var(--mono); height: 100%; }
+  body { padding: max(10px, env(safe-area-inset-top)) 10px max(10px, env(safe-area-inset-bottom));
+         background: radial-gradient(ellipse at 50% 0%, rgba(80, 140, 40, .14), transparent 60%),
+           repeating-linear-gradient(0deg, rgba(141, 255, 106, .03) 0 1px, transparent 1px 34px),
+           repeating-linear-gradient(90deg, rgba(141, 255, 106, .03) 0 1px, transparent 1px 34px), var(--fundo); }
+  body::before { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 50;
+                 background: repeating-linear-gradient(0deg, rgba(0,0,0,.2) 0 1px, transparent 1px 3px); }
+  .app { max-width: 620px; height: 100%; margin: 0 auto; display: flex; flex-direction: column; gap: 10px; }
+
+  header { display: flex; align-items: center; gap: 10px; padding: 4px 2px 8px; border-bottom: 1px solid var(--verde-3); flex: none; }
+  .voltar { color: var(--apagado); text-decoration: none; font-size: 12px; letter-spacing: .15em; padding: 6px 4px; }
+  .marca { font-size: 17px; letter-spacing: .4em; color: var(--verde); text-shadow: 0 0 10px rgba(141,255,106,.6); }
+  .marca small { font-size: 9px; letter-spacing: .3em; color: var(--apagado); display: block; margin-top: 2px; }
+  .luz { width: 9px; height: 9px; border-radius: 50%; background: #253321; flex: none; margin-left: auto; }
+  .luz.on { background: var(--verde); box-shadow: 0 0 8px var(--verde); }
+  .luz.err { background: var(--vermelho); box-shadow: 0 0 8px var(--vermelho); }
+
+  .painel { position: relative; background: var(--painel); border: 1px solid rgba(141,255,106,.14); padding: 12px; }
+  .painel::before, .painel::after { content: ""; position: absolute; width: 12px; height: 12px; border: 2px solid var(--verde); opacity: .8; pointer-events: none; }
+  .painel::before { top: -2px; left: -2px; border-right: 0; border-bottom: 0; }
+  .painel::after { bottom: -2px; right: -2px; border-left: 0; border-top: 0; }
+  .titulo { font-size: 10px; letter-spacing: .32em; color: var(--apagado); margin-bottom: 10px; display: flex; justify-content: space-between; gap: 8px; flex: none; }
+  .titulo b { color: var(--verde-2); font-weight: normal; letter-spacing: .12em; }
+
+  .conversa { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  #msgs { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding-right: 4px; scrollbar-color: var(--verde-3) transparent; }
+  .vazio { color: var(--apagado); font-size: 12px; line-height: 1.7; margin: auto 0; text-align: center; padding: 10px; }
+  .vazio b { color: var(--verde); font-weight: normal; }
+  .msg { max-width: 92%; font-size: 13.5px; line-height: 1.55; }
+  .msg .cab { font-size: 9.5px; letter-spacing: .22em; color: var(--apagado); margin-bottom: 3px; }
+  .msg .corpo { white-space: pre-wrap; overflow-wrap: anywhere; padding: 8px 10px; border-left: 2px solid var(--verde-2); background: rgba(141,255,106,.05); }
+  .msg.voce { align-self: flex-end; text-align: right; }
+  .msg.voce .corpo { border-left: 0; border-right: 2px solid var(--ambar); background: rgba(255,177,42,.06); color: #ffe2b0; text-align: left; }
+  .msg.torre .cab b { color: var(--verde); font-weight: normal; }
+  .msg.voce .cab b { color: var(--ambar); font-weight: normal; }
+  .msg.erro .corpo { border-color: var(--vermelho); color: #ffb7a8; background: rgba(255,90,60,.06); }
+  .msg .rodape { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 5px; font-size: 10px; color: var(--apagado); letter-spacing: .05em; }
+  .msg.pensando .corpo { color: var(--apagado); }
+  .cursor { animation: piscar 1s steps(2) infinite; color: var(--verde); }
+  @keyframes piscar { 50% { opacity: 0; } }
+
+  .aviso { flex: none; font-size: 11.5px; letter-spacing: .06em; color: var(--ambar); border: 1px solid rgba(255,177,42,.4); padding: 8px 10px; display: none; }
+  .aviso.on { display: block; animation: piscar-borda 1.2s steps(2) infinite; }
+  @keyframes piscar-borda { 50% { border-color: transparent; } }
+
+  form { flex: none; display: flex; gap: 8px; align-items: stretch; }
+  textarea { flex: 1; min-width: 0; resize: none; font: 14px/1.45 var(--mono); color: var(--texto); background: rgba(5, 9, 4, .9);
+             border: 1px solid rgba(141,255,106,.35); padding: 9px 10px; outline: none; max-height: 140px; }
+  textarea:focus { border-color: var(--verde); box-shadow: 0 0 10px rgba(141,255,106,.25); }
+  textarea::placeholder { color: var(--apagado); }
+  button { font-family: var(--mono); color: var(--verde); background: rgba(10, 16, 8, .85); border: 1px solid rgba(141,255,106,.35);
+           padding: 10px 12px; font-size: 11.5px; letter-spacing: .15em; cursor: pointer; touch-action: manipulation; }
+  button:hover { background: rgba(141,255,106,.12); }
+  button:active { background: rgba(141,255,106,.22); box-shadow: 0 0 14px rgba(141,255,106,.4) inset; }
+  button:disabled { opacity: .45; cursor: default; }
+  button.pequeno { padding: 3px 7px; font-size: 9.5px; letter-spacing: .12em; }
+  button.ambar { color: var(--ambar); border-color: rgba(255,177,42,.45); }
+  button.enviado { color: var(--apagado); border-color: rgba(141,255,106,.18); }
+  .acoes { flex: none; display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+  .obs { flex: none; font-size: 10px; color: var(--apagado); line-height: 1.5; letter-spacing: .03em; }
+
+  #pin { position: fixed; inset: 0; z-index: 40; background: rgba(7, 9, 6, .97); display: none; place-items: center; padding: 24px; }
+  #pin.aberto { display: grid; }
+  .cofre { text-align: center; max-width: 300px; }
+  .cofre p { color: var(--apagado); font-size: 12px; line-height: 1.6; margin: 10px 0 16px; }
+  #pin-in { width: 170px; text-align: center; font: 30px var(--mono); letter-spacing: .5em; color: var(--verde); background: transparent;
+            border: 0; border-bottom: 2px solid var(--verde-2); outline: none; padding: 6px 0; }
+  body.embutido .voltar { visibility: hidden; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <a class="voltar" id="voltar" href="celular">◂ HUD</a>
+    <div class="marca">TORRE<small>BATE-PAPO · ESCREVA OU FALE</small></div>
+    <span class="luz" id="luz" title="ligação com a Torre"></span>
+  </header>
+
+  <section class="painel conversa">
+    <div class="titulo">CONVERSA <b id="info">—</b></div>
+    <div id="msgs"><div class="vazio">conectando…</div></div>
+  </section>
+
+  <div class="aviso" id="aviso"></div>
+
+  <form id="form" autocomplete="off">
+    <textarea id="txt" rows="2" maxlength="1500" placeholder="escreva para a Torre…  (Enter envia · Shift+Enter pula linha)"></textarea>
+    <button id="enviar" type="submit">ENVIAR ▸</button>
+  </form>
+  <div class="acoes">
+    <button id="b-voz" class="ambar" type="button">🎙 FALAR COM A TORRE (POR VOZ)</button>
+    <button id="b-limpar" type="button">LIMPAR</button>
+  </div>
+  <p class="obs">Escrever e falar são a mesma conversa: a Torre segue o assunto. As respostas vêm do Gemini (grátis), que
+    pesquisa na internet quando precisa. A conversa fica só neste PC; LIMPAR apaga.</p>
+</div>
+
+<div id="pin"><div class="cofre">
+  <div class="marca">TORRE</div>
+  <p>Digite o PIN que aparece no cockpit do PC (painel TERMINAL).</p>
+  <input id="pin-in" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="····">
+</div></div>
+
+<script>
+const $ = id => document.getElementById(id);
+let PIN = localStorage.getItem("torre-pin") || "", PIN_LOCAL = "", PAPO = [], visto = "", esperando = false, online = false;
+if (window.top !== window) document.body.classList.add("embutido");  // dentro do cockpit do PC
+
+const esc = t => String(t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+async function pedir(acao) {
+  const r = await fetch("comando", { method: "POST", headers: { "X-Pin": PIN || PIN_LOCAL }, body: JSON.stringify({ acao }) });
+  if (r.status === 401) { online = false; luz(); $("pin").classList.add("aberto"); $("pin-in").focus(); throw new Error("pin"); }
+  if (!r.ok) throw new Error("http " + r.status);
+  const d = await r.json(); online = true; luz();
+  if (d.papo) { PAPO = d.papo; pintar(); }
+  aviso(d);
+  return d;
+}
+
+function luz() { $("luz").className = "luz " + (online ? "on" : "err"); }
+
+let AVISO_EXTRA = "", AVISO_ATE = 0;
+function aviso(d) {
+  const a = $("aviso");
+  const txt = Date.now() < AVISO_ATE ? AVISO_EXTRA : d.estado === "conversa" ? "● A TORRE ESTÁ OUVINDO VOCÊ AGORA — fale a sua pergunta (diga “chega” para parar)"
+    : d.estado === "pesquisando" ? "◌ a Torre está pesquisando na internet…"
+    : d.pedido_voz ? "◌ esperando a Torre ficar livre para começar a conversa por voz…" : "";
+  a.textContent = txt; a.classList.toggle("on", !!txt);
+}
+
+function pintar() {
+  const chave = JSON.stringify(PAPO.length ? [PAPO.length, PAPO[PAPO.length - 1].hora, PAPO[PAPO.length - 1].texto.length, PAPO.map(m => m.email || "").join()] : []) + esperando;
+  if (chave === visto) return;
+  visto = chave;
+  const caixa = $("msgs"), noFim = caixa.scrollHeight - caixa.scrollTop - caixa.clientHeight < 60;
+  if (!PAPO.length && !esperando) {
+    caixa.innerHTML = `<div class="vazio">Nenhuma conversa ainda.<br>Escreva abaixo, ou toque em <b>🎙 FALAR COM A TORRE</b><br>
+      (ou diga “<b>Torre, modo conversa</b>”).</div>`;
+  } else {
+    caixa.innerHTML = PAPO.map((m, i) => {
+      const quem = m.de === "voce" ? "VOCÊ" : "TORRE", via = m.via === "voz" ? "🎙 voz" : "✎ texto";
+      const rodape = m.de === "torre" && !m.erro
+        ? `<div class="rodape">${m.fontes && m.fontes.length ? `<span>fontes: ${m.fontes.map(esc).join(" · ")}</span>` : ""}<button class="pequeno" data-falar="${i}" type="button">🔊 LER EM VOZ ALTA</button>`
+          + `<button class="pequeno${m.email ? " enviado" : ""}" data-email="${i}" type="button">${m.email ? "✉ ENVIADO ÀS " + esc(m.email) : "✉ MANDAR POR E-MAIL"}</button></div>` : "";
+      return `<div class="msg ${m.de}${m.erro ? " erro" : ""}"><div class="cab"><b>${quem}</b> · ${esc(m.hora)} · ${via}</div><div class="corpo">${esc(m.texto)}</div>${rodape}</div>`;
+    }).join("") + (esperando ? `<div class="msg torre pensando"><div class="cab"><b>TORRE</b> · pensando</div><div class="corpo">pensando<span class="cursor">▌</span></div></div>` : "");
+  }
+  if (noFim || esperando) caixa.scrollTop = caixa.scrollHeight;
+  $("info").textContent = PAPO.length ? `${PAPO.length} mensage${PAPO.length > 1 ? "ns" : "m"}` : "—";
+}
+
+$("form").addEventListener("submit", async e => {
+  e.preventDefault();
+  const texto = $("txt").value.trim();
+  if (!texto || esperando) return;
+  esperando = true; $("enviar").disabled = true;
+  PAPO = [...PAPO, { de: "voce", texto, via: "texto", hora: new Date().toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }).replace(",", "") }];
+  $("txt").value = ""; ajustarAltura(); pintar();
+  try { await pedir("papo:diz:" + texto); }
+  catch (err) { if (err.message !== "pin") { $("txt").value = texto; PAPO = PAPO.slice(0, -1); alert("Não consegui falar com a Torre. Ela está aberta?"); } }
+  finally { esperando = false; $("enviar").disabled = false; visto = ""; pintar(); $("txt").focus(); }
+});
+// No PC, Enter envia (Shift+Enter pula linha). No celular, Enter pula linha e quem envia é o botão.
+const TECLADO = window.matchMedia("(pointer: fine)").matches;
+if (!TECLADO) $("txt").placeholder = "escreva para a Torre…";
+$("txt").addEventListener("keydown", e => { if (TECLADO && e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); $("form").requestSubmit(); } });
+function ajustarAltura() { const t = $("txt"); t.style.height = "auto"; t.style.height = Math.min(140, t.scrollHeight + 2) + "px"; }
+$("txt").addEventListener("input", ajustarAltura);
+
+$("msgs").addEventListener("click", async e => {
+  const m = e.target.closest("button[data-email]"); if (m) return mandarEmail(m);
+  const b = e.target.closest("button[data-falar]"); if (!b) return;
+  b.disabled = true; b.textContent = "🔊 NA FILA DA VOZ";
+  try { await pedir("papo:falar:" + b.dataset.falar); } catch { b.disabled = false; b.textContent = "🔊 LER EM VOZ ALTA"; }
+});
+async function mandarEmail(b) {
+  const m = PAPO[+b.dataset.email];
+  if (m && m.email && !confirm(`Essa resposta já foi para o seu e-mail às ${m.email}. Mandar de novo?`)) return;
+  b.disabled = true; b.textContent = "✉ MANDANDO…";
+  try {
+    const d = await pedir("papo:email:" + b.dataset.email);
+    if (!d.ok) {
+      AVISO_EXTRA = "✖ " + (d.linha ? d.linha.msg : "não consegui mandar o e-mail"); AVISO_ATE = Date.now() + 9000; aviso(d);
+      b.disabled = false; b.textContent = "✉ TENTAR DE NOVO";
+    }
+  } catch { b.disabled = false; b.textContent = "✉ MANDAR POR E-MAIL"; }
+}
+$("b-voz").addEventListener("click", async () => { try { await pedir("papo:voz"); } catch {} });
+$("b-limpar").addEventListener("click", async () => {
+  if (!PAPO.length || !confirm("Apagar a conversa inteira? (não dá para desfazer)")) return;
+  try { await pedir("papo:limpar"); } catch {}
+});
+$("pin-in").addEventListener("input", e => {
+  if (e.target.value.length === 4) { PIN = e.target.value; localStorage.setItem("torre-pin", PIN); e.target.value = ""; $("pin").classList.remove("aberto"); atualizar(); }
+});
+
+async function atualizar() {
+  if ($("pin").classList.contains("aberto") || esperando) return;
+  try { await pedir("papo:ver"); } catch (err) { if (err.message !== "pin") { online = false; luz(); } }
+}
+
+(async () => {
+  try {  // no próprio PC a Torre entrega o PIN local (o celular precisa digitar)
+    const r = await fetch("estado.json", { cache: "no-store", headers: { "X-Pin": PIN } });
+    if (r.ok) PIN_LOCAL = (await r.json()).pin_local || "";
+  } catch {}
+  await atualizar();
+  setInterval(() => { if (!document.hidden) atualizar(); }, 3000);
+  if (TECLADO) $("txt").focus();
+})();
+</script>
+</body>
+</html>

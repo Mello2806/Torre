@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>TORRE · celular</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#070906">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<style>
+  :root {
+    --fundo: #070906; --painel: rgba(20, 28, 14, .62);
+    --verde: #8dff6a; --verde-2: #4fbf3a; --verde-3: #1f3d18;
+    --ambar: #ffb12a; --vermelho: #ff5a3c; --texto: #d6f5c6; --apagado: #6d8a5f;
+    --mono: "DejaVu Sans Mono", "Roboto Mono", "Liberation Mono", ui-monospace, monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { background: var(--fundo); color: var(--texto); font-family: var(--mono); }
+  body {
+    min-height: 100vh; padding: max(10px, env(safe-area-inset-top)) 10px max(14px, env(safe-area-inset-bottom));
+    background:
+      radial-gradient(ellipse at 50% 0%, rgba(80, 140, 40, .14), transparent 60%),
+      repeating-linear-gradient(0deg, rgba(141, 255, 106, .03) 0 1px, transparent 1px 34px),
+      repeating-linear-gradient(90deg, rgba(141, 255, 106, .03) 0 1px, transparent 1px 34px), var(--fundo);
+  }
+  body::before { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 50;
+                 background: repeating-linear-gradient(0deg, rgba(0,0,0,.2) 0 1px, transparent 1px 3px); }
+  .app { max-width: 480px; margin: 0 auto; display: flex; flex-direction: column; gap: 10px; }
+
+  header { display: flex; align-items: center; gap: 10px; padding: 4px 2px 8px; border-bottom: 1px solid var(--verde-3); }
+  .marca { font-size: 18px; letter-spacing: .45em; color: var(--verde); text-shadow: 0 0 10px rgba(141,255,106,.6); }
+  .marca small { font-size: 9px; letter-spacing: .3em; color: var(--apagado); display: block; margin-top: 2px; }
+  .relogio { margin-left: auto; color: var(--ambar); font-size: 15px; letter-spacing: .15em; text-align: right; }
+  .relogio small { display: block; font-size: 9px; color: var(--apagado); letter-spacing: .25em; }
+  .luz { width: 9px; height: 9px; border-radius: 50%; background: #253321; flex: none; }
+  .luz.on { background: var(--verde); box-shadow: 0 0 8px var(--verde); }
+  .luz.err { background: var(--vermelho); box-shadow: 0 0 8px var(--vermelho); }
+
+  .painel { position: relative; background: var(--painel); border: 1px solid rgba(141,255,106,.14); padding: 12px 12px 13px; }
+  .painel::before, .painel::after { content: ""; position: absolute; width: 12px; height: 12px; border: 2px solid var(--verde); opacity: .8; }
+  .painel::before { top: -2px; left: -2px; border-right: 0; border-bottom: 0; }
+  .painel::after { bottom: -2px; right: -2px; border-left: 0; border-top: 0; }
+  .titulo { font-size: 10px; letter-spacing: .32em; color: var(--apagado); margin-bottom: 9px; display: flex; justify-content: space-between; gap: 8px; }
+  .titulo b { color: var(--verde-2); font-weight: normal; letter-spacing: .15em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* --- estado + medidor --- */
+  .estado-linha { display: flex; align-items: center; gap: 12px; }
+  .estado { font-size: 16px; letter-spacing: .25em; flex: 1; }
+  .estado.escutando { color: var(--verde); }
+  .estado.falando { color: var(--ambar); }
+  .estado.ouvindo, .estado.pensando, .estado.aguardando, .estado.conversa, .estado.pesquisando, .estado.reiniciando { color: var(--ambar); animation: piscar .7s steps(2) infinite; }
+  .estado.desligado, .estado.iniciando, .estado.offline { color: var(--vermelho); }
+  #nivel { display: flex; gap: 2px; align-items: flex-end; height: 26px; width: 92px; }
+  #nivel i { flex: 1; background: var(--verde-3); }
+  .prompt { margin-top: 9px; font-size: 13px; color: var(--verde); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .prompt .cursor { animation: piscar 1s steps(2) infinite; }
+  .prompt .dica { color: var(--apagado); }
+
+  /* --- mídia --- */
+  .faixa { font-size: 15px; color: var(--ambar); line-height: 1.35; min-height: 2.7em;
+           display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .faixa.silencio { color: var(--apagado); }
+  .eq { display: flex; gap: 2px; height: 14px; align-items: flex-end; margin: 6px 0 12px; }
+  .eq i { flex: 1; max-width: 5px; background: var(--ambar); opacity: .8; animation: eq 1s ease-in-out infinite alternate; }
+  .eq.parado i { animation: none; height: 2px !important; opacity: .3; }
+  .botoes { display: grid; grid-template-columns: 1fr 1.25fr 1fr; gap: 8px; }
+  button { font-family: var(--mono); color: var(--verde); background: rgba(10, 16, 8, .85); border: 1px solid rgba(141,255,106,.35);
+           padding: 14px 6px; font-size: 12px; letter-spacing: .18em; cursor: pointer; touch-action: manipulation;
+           display: flex; flex-direction: column; align-items: center; gap: 5px; transition: background .15s, box-shadow .15s; }
+  button .sim { font-size: 22px; letter-spacing: 0; line-height: 1; }
+  button:active, button.apertou { background: rgba(141,255,106,.22); box-shadow: 0 0 16px rgba(141,255,106,.4) inset; }
+  button:disabled { opacity: .35; }
+  button.ambar { color: var(--ambar); border-color: rgba(255,177,42,.5); }
+  button.ambar:active, button.ambar.apertou { background: rgba(255,177,42,.22); box-shadow: 0 0 16px rgba(255,177,42,.4) inset; }
+  .boa { margin-top: 8px; width: 100%; flex-direction: row; justify-content: center; gap: 12px; padding: 15px; font-size: 13px; }
+  .volume { display: grid; grid-template-columns: 56px 1fr 56px; gap: 8px; align-items: center; margin-top: 8px; }
+  .volume button { padding: 9px 0; font-size: 18px; }
+  .vbarra { height: 10px; background: #121a0e; position: relative; }
+  .vbarra div { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, var(--verde-2), var(--verde)); box-shadow: 0 0 8px rgba(141,255,106,.5); transition: width .3s; }
+  .vbarra span { position: absolute; right: 0; top: -16px; font-size: 10px; color: var(--apagado); letter-spacing: .15em; }
+  .modos { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .modos button { flex: 1; padding: 10px 6px; font-size: 11px; }
+  .cfg-fone { display: block; margin-top: 10px; padding: 12px; text-align: center; text-decoration: none; color: var(--verde);
+              border: 1px solid rgba(141,255,106,.35); font-size: 11.5px; letter-spacing: .18em; background: rgba(10, 16, 8, .85); }
+  .fone-mini { margin-top: 10px; font-size: 11px; letter-spacing: .12em; color: var(--apagado); }
+  .fone-mini b { color: var(--verde); font-weight: normal; } .fone-mini b.meia { color: var(--ambar); } .fone-mini b.fim { color: var(--vermelho); }
+
+  /* --- buscar música --- */
+  .busca { display: grid; grid-template-columns: 1fr 56px; gap: 8px; }
+  .busca input { min-width: 0; background: #0c120a; border: 1px solid rgba(141,255,106,.35); color: var(--verde);
+                 font: 16px var(--mono); padding: 11px 10px; outline: none; border-radius: 0; -webkit-appearance: none; }
+  .busca input:focus { border-color: var(--verde); box-shadow: 0 0 10px rgba(141,255,106,.25); }
+  .busca input::placeholder { color: var(--apagado); }
+  .busca button { padding: 0; font-size: 22px; }
+  /* altura fixa de 2 linhas: a resposta não empurra a lista (senão o dedo cai no botão errado) */
+  .busca-msg { font-size: 11px; color: var(--apagado); margin-top: 8px; line-height: 1.45; height: 2.9em; overflow: hidden; letter-spacing: .04em;
+               display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .busca-msg.carregando { color: var(--ambar); animation: piscar .7s steps(2) infinite; }
+  .busca-msg.ok { color: var(--verde); } .busca-msg.erro { color: #ffb8a8; }
+  .achado { display: grid; grid-template-columns: 88px 1fr; gap: 6px 10px; margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--verde-3); }
+  .achado .capa { position: relative; width: 88px; height: 50px; background: #0c120a; overflow: hidden; border: 1px solid rgba(141,255,106,.25); }
+  .achado .capa img { width: 100%; height: 100%; object-fit: cover; filter: grayscale(1) sepia(1) hue-rotate(48deg) saturate(1.6) brightness(.85) contrast(1.1); }
+  .achado .capa::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(0deg, rgba(0,0,0,.28) 0 1px, transparent 1px 3px); }
+  .achado .capa span { position: absolute; right: 2px; bottom: 2px; z-index: 1; font-size: 9.5px; padding: 0 3px; background: rgba(7,9,6,.85); color: var(--ambar); }
+  .achado .t { font-size: 12.5px; line-height: 1.3; color: var(--texto); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .achado .c { font-size: 10px; color: var(--apagado); margin-top: 3px; letter-spacing: .06em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .achado .acoes { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
+  .achado .acoes button { flex-direction: row; justify-content: center; gap: 6px; padding: 9px 4px; font-size: 10.5px; letter-spacing: .12em; }
+  .achado .acoes button.feito { color: var(--verde); border-color: var(--verde); background: rgba(141,255,106,.12); }
+  .achado .acoes button.ambar.feito { color: var(--ambar); border-color: var(--ambar); background: rgba(255,177,42,.12); }
+  .achado .acoes button.feito:disabled { opacity: 1; }
+
+  /* --- terminal --- */
+  .term { font-size: 11.5px; line-height: 1.45; max-height: 40vh; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; }
+  .term .l { padding-left: 2.2ch; text-indent: -2.2ch; margin-top: 4px; }
+  .term .l em { font-style: normal; color: var(--apagado); font-size: 10px; margin-right: .6ch; }
+  .term .l i { font-style: normal; display: inline-block; width: 1.6ch; text-indent: 0; }
+  .term .l b { font-weight: normal; letter-spacing: .12em; margin-right: .8ch; }
+  .term .ok i, .term .ok b { color: var(--verde); text-shadow: 0 0 6px rgba(141,255,106,.6); }
+  .term .info i, .term .info b, .term .musica i, .term .musica b, .term .musica { color: var(--ambar); }
+  .term .erro i, .term .erro b { color: var(--vermelho); }
+  .term .erro { color: #ffb8a8; }
+  .term .ouviu { color: var(--apagado); }
+  .term .l.novo { animation: linha-nova 1.2s ease-out; }
+
+  /* --- clima + remada --- */
+  .dupla { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .temp { font-size: 40px; line-height: 1; color: var(--verde); text-shadow: 0 0 14px rgba(141,255,106,.45); }
+  .temp sup { font-size: 14px; color: var(--apagado); }
+  .ceu { margin-top: 5px; color: var(--ambar); font-size: 10px; letter-spacing: .08em; text-transform: uppercase; line-height: 1.4; }
+  .mini { font-size: 11px; color: var(--apagado); margin-top: 6px; line-height: 1.6; }
+  .mini span { color: var(--texto); }
+  .selo { display: inline-block; padding: 4px 10px; border: 2px solid currentColor; font-size: 16px; letter-spacing: .25em; }
+  .selo.boa { color: var(--verde); text-shadow: 0 0 8px var(--verde); }
+  .selo.media { color: var(--ambar); text-shadow: 0 0 8px var(--ambar); }
+  .selo.ruim { color: var(--vermelho); text-shadow: 0 0 8px var(--vermelho); }
+
+  /* --- PIN --- */
+  #pin { position: fixed; inset: 0; z-index: 40; background: rgba(7, 9, 6, .97); display: none; place-items: center; padding: 24px; }
+  #pin.aberto { display: grid; }
+  .cofre { width: 100%; max-width: 340px; text-align: center; }
+  .cofre .marca { font-size: 24px; margin-bottom: 18px; }
+  .cofre p { font-size: 12px; color: var(--apagado); line-height: 1.6; margin-bottom: 18px; letter-spacing: .05em; }
+  .cofre input { width: 100%; background: #0c120a; border: 1px solid var(--verde-2); color: var(--verde); font: 34px var(--mono);
+                 letter-spacing: .6em; text-align: center; padding: 12px 0 12px .6em; outline: none; text-shadow: 0 0 10px rgba(141,255,106,.5); }
+  .cofre button { width: 100%; margin-top: 12px; padding: 15px; font-size: 14px; }
+  .cofre .erro { color: var(--vermelho); font-size: 12px; min-height: 1.5em; margin-top: 10px; letter-spacing: .1em; }
+
+  @keyframes piscar { 50% { opacity: .35; } }
+  @keyframes eq { from { height: 2px; } to { height: 14px; } }
+  @keyframes linha-nova { from { background: rgba(141,255,106,.22); } to { background: transparent; } }
+  @keyframes ligar { from { opacity: 0; filter: brightness(3) blur(2px); } to { opacity: 1; filter: none; } }
+  .app > * { animation: ligar .7s ease-out both; }
+  .app > *:nth-child(2) { animation-delay: .1s; } .app > *:nth-child(3) { animation-delay: .2s; }
+  .app > *:nth-child(4) { animation-delay: .3s; } .app > *:nth-child(5) { animation-delay: .4s; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <span class="luz" id="link"></span>
+    <div class="marca">TORRE<small>CELULAR · CONTROLE REMOTO</small></div>
+    <div class="relogio"><span id="hora">--:--:--</span><small id="dia">—</small></div>
+  </header>
+
+  <section class="painel">
+    <div class="titulo">COMMS <b>diga “torre” + pedido</b></div>
+    <div class="estado-linha"><div class="estado offline" id="estado">■ SEM LINK</div><div id="nivel"></div></div>
+    <div class="prompt" id="prompt">torre&gt; <span class="cursor">▌</span></div>
+    <a class="cfg-fone" href="papo">💬 BATE-PAPO COM A TORRE · ESCREVA OU FALE</a>
+  </section>
+
+  <section class="painel">
+    <div class="titulo">MÍDIA <b id="pos">áudio</b></div>
+    <div class="faixa silencio" id="faixa">— silêncio —</div>
+    <div class="eq parado" id="eq"></div>
+    <div class="botoes">
+      <button data-acao="volta" class="musical"><span class="sim">⏮</span>VOLTA</button>
+      <button id="b-pausa" data-acao="pausa" class="musical"><span class="sim">⏸</span><span>PAUSA</span></button>
+      <button data-acao="proxima" class="musical"><span class="sim">⏭</span>PRÓXIMA</button>
+    </div>
+    <button class="boa ambar musical" data-acao="boa"><span class="sim">★</span>BOA · SALVAR NA PLAYLIST</button>
+    <div class="volume">
+      <button data-acao="vol-" class="musical">−</button>
+      <div class="vbarra"><div id="vol" style="width:0"></div><span id="vol-txt">VOL --</span></div>
+      <button data-acao="vol+" class="musical">+</button>
+    </div>
+    <div class="modos" id="modos"></div>
+    <div class="fone-mini" id="fone-mini">FONE —</div>
+    <a class="cfg-fone" href="fone">⚙ CONFIGURAR FONE · SOM · MODO</a>
+  </section>
+
+  <section class="painel">
+    <div class="titulo">BUSCAR MÚSICA <b>youtube · nome ou link</b></div>
+    <form class="busca" id="busca" autocomplete="off">
+      <input id="busca-in" type="search" enterkeyhint="search" maxlength="120" placeholder="artista, música ou link…">
+      <button type="submit" id="busca-ir" aria-label="buscar">⌕</button>
+    </form>
+    <div class="busca-msg" id="busca-msg">▶ AGORA toca já · + FILA toca depois desta · ★ BOAS salva na sua playlist</div>
+    <div id="achados"></div>
+  </section>
+
+  <section class="painel">
+    <div class="titulo">TERMINAL <b>pedidos · confirmações</b></div>
+    <div class="term" id="term"><div class="l info"><i>…</i>aguardando o primeiro pedido</div></div>
+  </section>
+
+  <div class="dupla">
+    <section class="painel">
+      <div class="titulo">ATMOS <b id="cidade">—</b></div>
+      <div class="temp"><span id="temp">--</span><sup>°C</sup></div>
+      <div class="ceu" id="ceu">sem dados</div>
+      <div class="mini">chuva <span id="chuva">--</span> · <span id="minmax">--</span></div>
+    </section>
+    <section class="painel">
+      <div class="titulo">REMADA <b id="janela">--</b></div>
+      <span class="selo media" id="selo">----</span>
+      <div class="mini">vento <span id="vento">--</span> · raj <span id="rajada">--</span><br>onda <span id="onda">--</span> · calma <span id="calma">--</span></div>
+    </section>
+  </div>
+</div>
+
+<div id="pin">
+  <div class="cofre">
+    <div class="marca">TORRE</div>
+    <p>CÓDIGO DE ACESSO<br>o PIN aparece no cockpit da Torre, no PC<br>(painel TERMINAL, linha CELULAR)</p>
+    <input id="pin-in" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" placeholder="····">
+    <button id="pin-ok">CONECTAR</button>
+    <div class="erro" id="pin-erro"></div>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;");
+const p2 = n => String(n).padStart(2, "0");
+const DIAS = ["DOM", "SEG", "TER", "QUA", "QUI", "SEX", "SÁB"], MESES = ["JAN", "FEV", "MAR", "ABR", "MAI", "JUN", "JUL", "AGO", "SET", "OUT", "NOV", "DEZ"];
+const ICONE = { ok: "✔", info: "…", erro: "✖", musica: "♪", ouviu: "◄" };
+let PIN = localStorage.getItem("torre-pin") || "", E = null, online = false, ultimoOk = 0, termVisto = "", termQtd = 0, modosVistos = "";
+
+for (let i = 0; i < 12; i++) $("nivel").appendChild(document.createElement("i"));
+for (let i = 0; i < 22; i++) { const b = document.createElement("i"); b.style.animationDelay = (i * 0.07 % 0.9) + "s"; b.style.animationDuration = (0.5 + (i * 37 % 50) / 100) + "s"; $("eq").appendChild(b); }
+
+setInterval(() => {
+  const d = new Date();
+  $("hora").textContent = `${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}`;
+  $("dia").textContent = `${DIAS[d.getDay()]} ${p2(d.getDate())} ${MESES[d.getMonth()]}`;
+}, 250);
+
+// --- PIN
+function pedirPin(msg) { $("pin").classList.add("aberto"); $("pin-erro").textContent = msg || ""; setTimeout(() => $("pin-in").focus(), 50); }
+$("pin-ok").onclick = () => { PIN = $("pin-in").value.trim(); localStorage.setItem("torre-pin", PIN); $("pin").classList.remove("aberto"); $("pin-in").value = ""; buscar(); };
+$("pin-in").addEventListener("keydown", e => { if (e.key === "Enter") $("pin-ok").click(); });
+$("pin-in").addEventListener("input", e => { if (e.target.value.length === 4) $("pin-ok").click(); });
+
+// --- botões
+async function mandar(acao, botao) {
+  if (navigator.vibrate) navigator.vibrate(25);
+  botao && botao.classList.add("apertou"); setTimeout(() => botao && botao.classList.remove("apertou"), 350);
+  try {
+    const r = await fetch("comando", { method: "POST", headers: { "X-Pin": PIN }, body: JSON.stringify({ acao }) });
+    if (r.status === 401) return pedirPin(PIN ? "PIN errado (ou mudou). Confira no PC." : "");
+    buscar();
+  } catch { /* sem link: a luz já mostra */ }
+}
+document.addEventListener("click", e => { const b = e.target.closest("button[data-acao]"); if (b && !b.disabled) mandar(b.dataset.acao, b); });
+
+// --- buscar música (YouTube): a Torre pesquisa com o yt-dlp; os botões mandam só o id do vídeo
+const dur = s => s == null ? "" : s >= 3600 ? `${Math.floor(s / 3600)}:${p2(Math.floor(s % 3600 / 60))}:${p2(Math.floor(s % 60))}`
+                                            : `${Math.floor(s / 60)}:${p2(Math.floor(s % 60))}`;
+const FEITO = { agora: "✔ TOCOU", fila: "✔ NA FILA", salvar: "✔ SALVA" };
+function avisoBusca(texto, cls) { $("busca-msg").textContent = texto; $("busca-msg").className = "busca-msg " + (cls || ""); }
+async function pedir(acao) {
+  const r = await fetch("comando", { method: "POST", headers: { "X-Pin": PIN }, body: JSON.stringify({ acao }) });
+  if (r.status === 401) { pedirPin(PIN ? "PIN errado (ou mudou). Confira no PC." : ""); throw new Error("pin"); }
+  return r.json();
+}
+const semLink = err => err.message !== "pin" && avisoBusca("sem link com a Torre — confira o Wi-Fi e se ela está ligada", "erro");
+$("busca").addEventListener("submit", async e => {
+  e.preventDefault();
+  const texto = $("busca-in").value.trim();
+  if (!texto) return $("busca-in").focus();
+  $("busca-in").blur(); $("busca-ir").disabled = true;
+  avisoBusca("◌ PESQUISANDO NO YOUTUBE…", "carregando");
+  try {
+    const d = await pedir("busca:" + texto), R = d.resultados || [];
+    if (!("resultados" in d)) { $("busca-ir").disabled = false; return avisoBusca("a Torre ainda está na versão antiga — diga “Torre, reiniciar”", "erro"); }
+    $("achados").innerHTML = R.map(a => `
+      <div class="achado">
+        <div class="capa"><img src="https://i.ytimg.com/vi/${a.id}/mqdefault.jpg" loading="lazy" alt="" onerror="this.remove()">${a.duracao ? `<span>${dur(a.duracao)}</span>` : ""}</div>
+        <div><div class="t">${esc(a.titulo)}</div><div class="c">${esc(a.canal || "")}</div></div>
+        <div class="acoes">
+          <button data-musica="agora:${a.id}">▶ AGORA</button>
+          <button data-musica="fila:${a.id}">+ FILA</button>
+          <button data-musica="salvar:${a.id}" class="ambar">★ BOAS</button>
+        </div>
+      </div>`).join("");
+    avisoBusca(R.length ? `${R.length} resultado${R.length > 1 ? "s" : ""} — escolha abaixo` : (d.linha ? d.linha.msg : "nada encontrado"), R.length ? "ok" : "erro");
+  } catch (err) { semLink(err); }
+  $("busca-ir").disabled = false;
+});
+document.addEventListener("click", async e => {
+  const b = e.target.closest("button[data-musica]");
+  if (!b || b.disabled) return;
+  if (navigator.vibrate) navigator.vibrate(25);
+  b.classList.add("apertou"); setTimeout(() => b.classList.remove("apertou"), 350);
+  const tipo = b.dataset.musica.split(":")[0];
+  b.disabled = true;
+  try {
+    const d = await pedir(b.dataset.musica);
+    avisoBusca(d.linha ? d.linha.msg : d.ok ? "feito" : "não deu", d.ok ? "ok" : "erro");
+    if (d.ok) { b.classList.add("feito"); b.textContent = FEITO[tipo]; }
+    buscar();
+  } catch (err) { semLink(err); }
+  b.disabled = b.classList.contains("feito") && tipo !== "agora";  // fila e boas: uma vez só
+});
+
+// --- desenhar
+function pintar() {
+  $("link").className = "luz " + (online ? "on" : "err");
+  const est = online ? E.estado : "offline";
+  $("estado").textContent = { escutando: "● ESCUTANDO", ouvindo: "◉ OUVINDO", conversa: "◉ CONVERSA · FALE", pesquisando: "◌ PESQUISANDO", reiniciando: "↻ REINICIANDO", falando: "▶ FALANDO", pensando: "◌ PROCESSANDO", aguardando: "◌ AGUARDANDO", iniciando: "… INICIANDO", desligado: "■ DESLIGADA", offline: "■ SEM LINK" }[est] || est.toUpperCase();
+  $("estado").className = "estado " + est;
+  [...$("nivel").children].forEach((b, i) => {
+    const acesa = online && i < (E.nivel || 0) / 100 * 12 + (E.estado === "falando" ? Math.random() * 7 : 0);
+    b.style.height = (25 + i * 6.5) + "%"; b.style.background = acesa ? (i > 9 ? "var(--vermelho)" : i > 6 ? "var(--ambar)" : "var(--verde)") : "var(--verde-3)";
+  });
+  if (!E) return;
+  const ouvindo = ["ouvindo", "aguardando"].includes(E.estado);
+  $("prompt").innerHTML = E.estado === "conversa" ? `torre&gt; <span class="dica">● gravando a sua pergunta (fale à vontade)</span><span class="cursor">▌</span>`
+    : E.estado === "pesquisando" ? `torre&gt; <span class="dica">pesquisando…</span><span class="cursor">▌</span>`
+    : ouvindo ? `torre&gt; ${esc(E.parcial || "")}<span class="cursor">▌</span>`
+    : E.estado === "falando" ? `torre&gt; <span class="dica">${esc(E.falou || "")}</span>`
+    : `torre&gt; <span class="cursor">▌</span>`;
+
+  // mídia
+  const tocando = !!E.musica, pausado = tocando && E.musica.startsWith("⏸");
+  $("faixa").textContent = tocando ? E.musica.replace(/^⏸ /, "") : "— silêncio —";
+  $("faixa").className = "faixa" + (tocando ? "" : " silencio");
+  $("eq").className = "eq" + (tocando && !pausado ? "" : " parado");
+  $("pos").textContent = pausado ? "PAUSADO" : tocando ? "TOCANDO" : "PARADO";
+  const bp = $("b-pausa");
+  bp.dataset.acao = pausado ? "continua" : "pausa";
+  bp.firstElementChild.textContent = pausado ? "▶" : "⏸"; bp.lastElementChild.textContent = pausado ? "CONTINUA" : "PAUSA";
+  document.querySelectorAll("button.musical").forEach(b => b.disabled = !online || !tocando);
+  const vol = E.volume == null ? null : Math.round(E.volume);
+  $("vol").style.width = (vol || 0) + "%"; $("vol-txt").textContent = vol == null ? "VOL --" : `VOL ${vol}%`;
+  const chave = (E.modos || []).join("|");
+  if (chave !== modosVistos) {
+    $("modos").innerHTML = (E.modos || []).map(m => `<button data-acao="modo:${esc(m)}">MODO ${esc(m).toUpperCase()}</button>`).join("");
+    modosVistos = chave;
+  }
+  document.querySelectorAll("#modos button").forEach(b => b.disabled = !online);
+
+  const f = E.fone;
+  if (f) {
+    const b = f.bateria, cls = b == null ? "" : b <= 15 ? "fim" : b <= 40 ? "meia" : "";
+    $("fone-mini").innerHTML = f.bluetooth ? `FONE ${esc(f.saida.toUpperCase())} · BATERIA <b class="${cls}">${b == null ? "--" : b + "%"}</b>`
+      : `FONE DESCONECTADO · SOM NO ${esc(f.saida.toUpperCase())}`;
+  }
+  // terminal (só redesenha quando chega linha nova)
+  const L = E.term || [], ult = L[L.length - 1], tchave = L.length + (ult ? ult.hora + ult.msg : "");
+  if (L.length && tchave !== termVisto) {
+    const novas = termVisto ? Math.max(1, L.length - termQtd) : 0;
+    $("term").innerHTML = L.slice(-14).map((l, i, a) =>
+      `<div class="l ${l.status}${i >= a.length - novas ? " novo" : ""}"><i>${ICONE[l.status] || "·"}</i><em>${l.hora}</em>${l.cmd ? `<b>${esc(l.cmd)}</b>` : ""}${esc(l.msg)}</div>`).join("");
+    termVisto = tchave; termQtd = L.length;
+  }
+
+  // clima e remada
+  const c = E.clima, r = E.remada;
+  if (c) {
+    $("cidade").textContent = c.cidade.toUpperCase(); $("temp").textContent = c.agora; $("ceu").textContent = c.ceu;
+    $("chuva").textContent = c.chuva + "%"; $("minmax").textContent = `${c.min}/${c.max}°`;
+  }
+  if (r) {
+    $("janela").textContent = `${r.janela[0]}–${r.janela[1]}h`;
+    $("selo").textContent = { boa: "BOA", media: "MÉDIA", ruim: "RUIM" }[r.nota]; $("selo").className = "selo " + r.nota;
+    $("vento").textContent = r.vento + "kn"; $("rajada").textContent = r.rajada + "kn";
+    $("onda").textContent = r.onda.toFixed(1) + "m"; $("calma").textContent = r.melhor_hora + "h";
+  }
+}
+
+async function buscar() {
+  if ($("pin").classList.contains("aberto")) return;
+  try {
+    const r = await fetch("estado.json", { cache: "no-store", headers: { "X-Pin": PIN } });
+    if (r.status === 401) { online = false; pintar(); return pedirPin(PIN ? "PIN errado (ou mudou). Confira no PC." : ""); }
+    E = await r.json(); online = true; ultimoOk = Date.now();
+  } catch { online = Date.now() - ultimoOk < 3000; }
+  pintar();
+}
+setInterval(buscar, 500); buscar();
+</script>
+</body>
+</html>

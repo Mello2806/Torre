@@ -1,0 +1,57 @@
+{
+  "nome": "Torre",
+  "cidade": {
+    "nome": "Santos",
+    "lat": -23.96,
+    "lon": -46.33
+  },
+  "remada": {
+    "pico": "Santos (baía)",
+    "lat": -23.99,
+    "lon": -46.32,
+    "janela": [
+      6,
+      10
+    ],
+    "boa": {
+      "vento_kn": 10,
+      "rajada_kn": 15,
+      "onda_m": 0.8
+    },
+    "mais_ou_menos": {
+      "vento_kn": 15,
+      "rajada_kn": 20,
+      "onda_m": 1.2
+    },
+    "link_windguru": ""
+  },
+  "email": {
+    "servidor": "imap.gmail.com",
+    "usuario": "",
+    "senha_de_app": "",
+    "ler_ate": 5
+  },
+  "envio": {
+    "chamar_de": "Seu nome",
+    "usuario": "",
+    "senha_de_app": "",
+    "para": "",
+    "servidor": "smtp.gmail.com"
+  },
+  "bom_dia_automatico": true,
+  "musica": {
+    "rock": {
+      "titulo": "As melhores músicas de Rock que marcou a adolescência da geração 90 e 2000 (busca: rock anos 90)",
+      "link": ""
+    },
+    "boas": {
+      "titulo": "Boas da Torre — as que você salvou dizendo \"Torre, boa\"",
+      "link": ""
+    }
+  },
+  "conversa": {
+    "ligado": true,
+    "chave_gemini": "",
+    "modelo": "gemini-flash-lite-latest"
+  }
+}

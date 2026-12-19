@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>TORRE · controle</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root {
+    --fundo: #070906;
+    --painel: rgba(20, 28, 14, .55);
+    --verde: #8dff6a;
+    --verde-2: #4fbf3a;
+    --verde-3: #1f3d18;
+    --ambar: #ffb12a;
+    --vermelho: #ff5a3c;
+    --texto: #d6f5c6;
+    --apagado: #6d8a5f;
+    --mono: "DejaVu Sans Mono", "Liberation Mono", ui-monospace, monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; background: var(--fundo); color: var(--texto); font-family: var(--mono); overflow: hidden; }
+  body {
+    background:
+      radial-gradient(ellipse at 50% 45%, rgba(80, 140, 40, .10), transparent 60%),
+      repeating-linear-gradient(0deg, rgba(141, 255, 106, .025) 0 1px, transparent 1px 42px),
+      repeating-linear-gradient(90deg, rgba(141, 255, 106, .025) 0 1px, transparent 1px 42px),
+      var(--fundo);
+  }
+  /* linhas de varredura + vinheta: cara de tela de fósforo */
+  body::before, body::after { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 50; }
+  body::before { background: repeating-linear-gradient(0deg, rgba(0,0,0,.22) 0 1px, transparent 1px 3px); }
+  body::after { background: radial-gradient(ellipse at center, transparent 55%, rgba(0,0,0,.75)); }
+
+  .tela { display: grid; height: 100vh; padding: 14px 18px; gap: 14px;
+          grid-template-columns: minmax(250px, 1fr) minmax(380px, 1.35fr) minmax(280px, 1fr);
+          grid-template-rows: auto 1fr auto; }
+
+  /* --- topo --- */
+  header { grid-column: 1 / -1; display: flex; align-items: center; gap: 18px;
+           border-bottom: 1px solid var(--verde-3); padding-bottom: 8px; }
+  .marca { font-size: 22px; letter-spacing: .5em; color: var(--verde); text-shadow: 0 0 12px rgba(141,255,106,.6); }
+  .marca small { font-size: 11px; letter-spacing: .3em; color: var(--apagado); margin-left: 10px; }
+  .luzes { display: flex; gap: 14px; margin-left: auto; font-size: 11px; letter-spacing: .15em; color: var(--apagado); }
+  .luz { display: flex; align-items: center; gap: 6px; }
+  .luz i { width: 8px; height: 8px; border-radius: 50%; background: #253321; box-shadow: none; }
+  .luz.on i { background: var(--verde); box-shadow: 0 0 8px var(--verde); }
+  .luz.warn i { background: var(--ambar); box-shadow: 0 0 8px var(--ambar); }
+  .luz.err i { background: var(--vermelho); box-shadow: 0 0 8px var(--vermelho); }
+  .relogio-topo { color: var(--ambar); font-size: 13px; letter-spacing: .2em; }
+
+  /* --- painéis com cantoneiras --- */
+  .painel { position: relative; background: var(--painel); border: 1px solid rgba(141,255,106,.14);
+            padding: 14px 16px 16px; backdrop-filter: blur(2px); min-height: 0; }
+  .painel::before, .painel::after { content: ""; position: absolute; width: 14px; height: 14px; border: 2px solid var(--verde); opacity: .8; }
+  .painel::before { top: -2px; left: -2px; border-right: 0; border-bottom: 0; }
+  .painel::after { bottom: -2px; right: -2px; border-left: 0; border-top: 0; }
+  .titulo { font-size: 11px; letter-spacing: .35em; color: var(--apagado); margin-bottom: 12px; display: flex; justify-content: space-between; }
+  .titulo b { color: var(--verde-2); font-weight: normal; }
+  .coluna { display: flex; flex-direction: column; gap: 14px; min-height: 0; }
+
+  /* --- atmos (clima) --- */
+  .temp { font-size: 64px; line-height: 1; color: var(--verde); text-shadow: 0 0 18px rgba(141,255,106,.45); }
+  .temp sup { font-size: 22px; color: var(--apagado); }
+  .ceu { margin: 6px 0 14px; color: var(--ambar); letter-spacing: .1em; text-transform: uppercase; font-size: 13px; }
+  .linha { display: grid; grid-template-columns: 74px 1fr 52px; align-items: center; gap: 8px; font-size: 12px; margin: 7px 0; color: var(--apagado); }
+  .linha span:last-child { text-align: right; color: var(--texto); }
+  .barra { height: 8px; background: #121a0e; position: relative; overflow: hidden; }
+  .barra > div { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, var(--verde-2), var(--verde)); box-shadow: 0 0 8px rgba(141,255,106,.5); transition: width .8s; }
+  .barra.ambar > div { background: linear-gradient(90deg, #a86b10, var(--ambar)); box-shadow: 0 0 8px rgba(255,177,42,.5); }
+  .barra .marca-lim { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--vermelho); opacity: .8; }
+  .barra .marca-boa { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--verde); opacity: .9; }
+
+  /* --- centro: radar + relógio --- */
+  .centro { display: grid; place-items: center; position: relative; }
+  #radar { width: min(100%, 64vh); aspect-ratio: 1; }
+  .hora { position: absolute; text-align: center; pointer-events: none; }
+  .hora .hm { font-size: clamp(48px, 9vh, 96px); color: var(--verde); letter-spacing: .06em; text-shadow: 0 0 22px rgba(141,255,106,.65); }
+  .hora .seg { font-size: 20px; color: var(--ambar); letter-spacing: .3em; }
+  .hora .dia { margin-top: 6px; font-size: 12px; letter-spacing: .3em; color: var(--apagado); text-transform: uppercase; }
+
+  /* --- remada --- */
+  .veredito { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+  .selo { padding: 6px 14px; border: 2px solid currentColor; font-size: 20px; letter-spacing: .3em; }
+  .selo.boa { color: var(--verde); text-shadow: 0 0 10px var(--verde); box-shadow: 0 0 14px rgba(141,255,106,.25) inset; }
+  .selo.media { color: var(--ambar); text-shadow: 0 0 10px var(--ambar); box-shadow: 0 0 14px rgba(255,177,42,.25) inset; }
+  .selo.ruim { color: var(--vermelho); text-shadow: 0 0 10px var(--vermelho); box-shadow: 0 0 14px rgba(255,90,60,.25) inset; animation: piscar 1.4s steps(2) infinite; }
+  .veredito small { font-size: 11px; color: var(--apagado); line-height: 1.5; }
+  #grafico { width: 100%; height: 110px; margin-top: 10px; }
+  .legenda { display: flex; gap: 14px; font-size: 10px; color: var(--apagado); letter-spacing: .1em; margin-top: 4px; }
+  .legenda i { display: inline-block; width: 10px; height: 2px; vertical-align: middle; margin-right: 4px; }
+
+  /* --- rodapé: comms --- */
+  footer { grid-column: 1 / -1; display: grid; grid-template-columns: 1.5fr 1fr 1fr .9fr; gap: 14px; }
+  /* --- fone de ouvido: pilha de 10 gomos --- */
+  .bat { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+  .pilha { flex: 1; height: 22px; border: 2px solid var(--verde-2); padding: 2px; display: flex; gap: 2px; position: relative; max-width: 150px; }
+  .pilha::after { content: ""; position: absolute; right: -7px; top: 5px; width: 4px; height: 8px; background: var(--verde-2); }
+  .pilha i { flex: 1; background: var(--verde-3); }
+  .pilha i.on { background: var(--verde); box-shadow: 0 0 6px rgba(141,255,106,.6); }
+  .pilha.meia i.on { background: var(--ambar); box-shadow: 0 0 6px rgba(255,177,42,.6); }
+  .pilha.fim { border-color: var(--vermelho); animation: piscar 1s steps(2) infinite; }
+  .pilha.fim i.on { background: var(--vermelho); box-shadow: 0 0 6px rgba(255,90,60,.6); }
+  .pilha.fora { opacity: .3; }
+  .bat-txt { font-size: 24px; color: var(--verde); text-shadow: 0 0 10px rgba(141,255,106,.45); min-width: 3.2ch; }
+  .bat-txt.meia { color: var(--ambar); } .bat-txt.fim { color: var(--vermelho); }
+  #painel-fone .linha { grid-template-columns: 58px 1fr 44px; }
+  /* --- configuração do fone (abre /fone por cima do cockpit) --- */
+  .engrenagem { background: none; border: 1px solid rgba(141,255,106,.35); color: var(--verde); font: 12px var(--mono);
+                padding: 0 5px; margin-left: 6px; cursor: pointer; line-height: 1.4; }
+  .engrenagem.rotulo { font-size: 10px; letter-spacing: .12em; padding: 1px 7px; }
+  .botoes-titulo { white-space: nowrap; }
+  .engrenagem.feito { background: rgba(141,255,106,.3); }
+  .engrenagem:hover { background: rgba(141,255,106,.18); box-shadow: 0 0 10px rgba(141,255,106,.4); }
+  .cfg { position: fixed; inset: 0; z-index: 40; background: rgba(4, 6, 3, .82); display: none; place-items: center; }
+  .cfg.aberto { display: grid; }
+  .cfg-caixa { position: relative; width: min(620px, 94vw); height: 92vh; border: 1px solid rgba(141,255,106,.35);
+               box-shadow: 0 0 30px rgba(141,255,106,.15); background: var(--fundo); }
+  .cfg-caixa iframe { width: 100%; height: 100%; border: 0; display: block; }
+  .cfg-x { position: absolute; top: -1px; right: -1px; z-index: 2; background: var(--fundo); color: var(--ambar);
+           border: 1px solid var(--ambar); font: 11px var(--mono); letter-spacing: .2em; padding: 6px 10px; cursor: pointer; }
+  .comms .estado { font-size: 15px; letter-spacing: .2em; }  /* cabe "TRANSMITINDO" na coluna de 150px */
+  .estado { font-size: 18px; letter-spacing: .35em; margin-bottom: 8px; }
+  .estado.escutando { color: var(--verde); }
+  .estado.falando { color: var(--ambar); }
+  .estado.pensando, .estado.aguardando { color: var(--ambar); animation: piscar 1s steps(2) infinite; }
+  .estado.desligado, .estado.iniciando, .estado.offline { color: var(--vermelho); }
+  .comms { display: grid; grid-template-columns: 150px 1fr; gap: 16px; align-items: start; }
+  #nivel { display: flex; gap: 3px; align-items: flex-end; height: 46px; }
+  #nivel i { flex: 1; background: var(--verde-3); transition: height .12s, background .12s; }
+  .log { font-size: 12px; line-height: 1.55; max-height: 76px; overflow: hidden; }
+  .log div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .log .ouviu { color: var(--texto); }
+  .log .falou { color: var(--ambar); }
+  .log em { font-style: normal; color: var(--apagado); margin-right: 8px; }
+  .grande { font-size: 30px; color: var(--verde); text-shadow: 0 0 12px rgba(141,255,106,.45); }
+  .musica { font-size: 13px; color: var(--ambar); min-height: 1.4em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .eq { display: flex; gap: 2px; height: 18px; align-items: flex-end; margin-top: 8px; }
+  .eq i { width: 4px; background: var(--ambar); opacity: .8; animation: eq 1s ease-in-out infinite alternate; }
+  .eq.parado i { animation: none; height: 2px !important; opacity: .3; }
+  .estado.ouvindo, .estado.conversa, .estado.pesquisando, .estado.reiniciando { color: var(--ambar); animation: piscar .5s steps(2) infinite; }
+
+  /* --- terminalzinho: o que a Torre entendeu e fez --- */
+  .painel.terminal { flex: 1; display: flex; flex-direction: column; min-height: 140px; }
+  .term { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end;
+          font-size: 11.5px; line-height: 1.45; }
+  .term .l { padding-left: 9.6ch; text-indent: -9.6ch; margin-top: 3px; color: var(--texto); }
+  .term .l em { font-style: normal; color: var(--apagado); }
+  .term .l i { font-style: normal; display: inline-block; width: 1.6ch; text-indent: 0; text-align: center; }
+  .term .l b { font-weight: normal; letter-spacing: .12em; margin-right: .8ch; }
+  .term .ok i, .term .ok b { color: var(--verde); text-shadow: 0 0 6px rgba(141,255,106,.6); }
+  .term .info i, .term .info b, .term .musica i, .term .musica b { color: var(--ambar); }
+  .term .musica { color: var(--ambar); }
+  .term .erro i, .term .erro b { color: var(--vermelho); }
+  .term .erro { color: #ffb8a8; }
+  .term .ouviu { color: var(--apagado); }
+  .term .l.novo { animation: linha-nova 1.2s ease-out; }
+  .prompt { border-top: 1px dashed var(--verde-3); margin-top: 6px; padding-top: 5px; font-size: 12px; color: var(--verde);
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .prompt .cursor { animation: piscar 1s steps(2) infinite; }
+  .prompt .dica { color: var(--apagado); }
+  .cel-linha { font-size: 10px; letter-spacing: .12em; color: var(--apagado); margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cel-linha b { color: var(--ambar); font-weight: normal; }
+  @media (max-height: 820px) { #grafico { height: 72px; margin-top: 6px; } .veredito { margin-bottom: 4px; } }
+  @keyframes linha-nova { from { background: rgba(141,255,106,.22); } to { background: transparent; } }
+  .ticker { font-size: 10px; color: var(--verde-3); letter-spacing: .2em; margin-top: 8px; white-space: nowrap; overflow: hidden; }
+
+  @keyframes piscar { 50% { opacity: .35; } }
+  @keyframes eq { from { height: 3px; } to { height: 18px; } }
+  @keyframes ligar { from { opacity: 0; filter: brightness(3) blur(2px); } to { opacity: 1; filter: none; } }
+  .tela > * { animation: ligar .9s ease-out both; }
+  .tela > *:nth-child(2) { animation-delay: .15s; } .tela > *:nth-child(3) { animation-delay: .3s; }
+  .tela > *:nth-child(4) { animation-delay: .45s; } .tela > *:nth-child(5) { animation-delay: .6s; }
+</style>
+</head>
+<body>
+<div class="tela">
+  <header>
+    <div class="marca">TORRE<small>CONTROLE · SBST · SANTOS</small></div>
+    <div class="luzes">
+      <span class="luz" id="l-link"><i></i>LINK</span>
+      <span class="luz" id="l-mic"><i></i>MIC</span>
+      <span class="luz" id="l-met"><i></i>MET</span>
+      <span class="luz" id="l-mar"><i></i>MAR</span>
+      <span class="luz" id="l-mail"><i></i>MAIL</span>
+      <span class="luz" id="l-fone"><i></i>FONE</span>
+      <span class="luz" id="l-cel"><i></i>CEL</span>
+    </div>
+    <div class="relogio-topo" id="utc">UTC --:--:--Z</div>
+  </header>
+
+  <!-- esquerda: atmosfera -->
+  <div class="coluna">
+    <section class="painel">
+      <div class="titulo">ATMOS <b id="cidade">—</b></div>
+      <div class="temp"><span id="temp">--</span><sup>°C</sup></div>
+      <div class="ceu" id="ceu">sem dados</div>
+      <div class="linha"><span>MIN/MAX</span><div class="barra"><div id="b-temp" style="width:0"></div></div><span id="minmax">--</span></div>
+      <div class="linha"><span>CHUVA</span><div class="barra ambar"><div id="b-chuva" style="width:0"></div></div><span id="chuva">--</span></div>
+      <div class="linha"><span>UMIDADE</span><div class="barra"><div id="b-umid" style="width:0"></div></div><span id="umid">--</span></div>
+      <div class="linha"><span>VENTO</span><div class="barra"><div id="b-vagora" style="width:0"></div></div><span id="vagora">--</span></div>
+    </section>
+    <section class="painel" style="flex:1">
+      <div class="titulo">SISTEMA <b id="uptime">00:00:00</b></div>
+      <div class="linha"><span>RAM</span><div class="barra" id="g-ram"><div style="width:0"></div></div><span id="ram">--</span></div>
+      <div class="linha"><span>CPU</span><div class="barra" id="g-cpu"><div style="width:0"></div></div><span id="cpu">--</span></div>
+      <div class="linha"><span>LIVRE</span><span></span><span id="livre">--</span></div>
+      <div class="titulo" style="margin-top:14px">ONDAS <b>altura · m</b></div>
+      <canvas id="ondas" width="520" height="150" style="width:100%;height:76px"></canvas>
+      <div class="ticker" id="ticker"></div>
+    </section>
+  </div>
+
+  <!-- centro: radar -->
+  <div class="centro">
+    <canvas id="radar" width="700" height="700"></canvas>
+    <div class="hora">
+      <div class="hm" id="hm">--:--</div>
+      <div class="seg" id="seg">:--</div>
+      <div class="dia" id="dia">—</div>
+    </div>
+  </div>
+
+  <!-- direita: remada -->
+  <div class="coluna">
+    <section class="painel">
+      <div class="titulo">REMADA <b id="pico">—</b></div>
+      <div class="veredito"><span class="selo media" id="selo">----</span><small id="janela">janela --</small></div>
+      <div class="linha"><span>VENTO</span><div class="barra" id="g-vento"><div style="width:0"></div></div><span id="vento">--</span></div>
+      <div class="linha"><span>RAJADA</span><div class="barra ambar" id="g-rajada"><div style="width:0"></div></div><span id="rajada">--</span></div>
+      <div class="linha"><span>ONDA</span><div class="barra" id="g-onda"><div style="width:0"></div></div><span id="onda">--</span></div>
+      <div class="linha"><span>PERÍODO</span><span></span><span id="periodo">--</span></div>
+      <div class="linha"><span>CALMARIA</span><span></span><span id="melhor">--</span></div>
+      <canvas id="grafico" width="560" height="220"></canvas>
+      <div class="legenda"><span><i style="background:var(--verde)"></i>VENTO kn</span><span><i style="background:var(--ambar)"></i>RAJADA kn</span><span><i style="background:rgba(141,255,106,.25);height:8px"></i>JANELA</span></div>
+    </section>
+    <section class="painel terminal">
+      <div class="titulo">TERMINAL <b>pedidos · confirmações</b></div>
+      <div class="term" id="term"><div class="l info"><em>--:--:--</em> <i>…</i> <b>TORRE</b>aguardando o primeiro pedido</div></div>
+      <div class="prompt" id="prompt">torre&gt; <span class="cursor">▌</span></div>
+      <div class="cel-linha" id="cel-end"></div>
+    </section>
+  </div>
+
+  <!-- rodapé -->
+  <footer>
+    <section class="painel">
+      <div class="titulo">COMMS <span class="botoes-titulo"><button class="engrenagem rotulo" id="b-papo" title="bate-papo com a Torre: escrito ou por voz">💬 BATE-PAPO</button><button class="engrenagem rotulo" id="b-code" title="abrir o VS Code na pasta Mello">⌨ VS CODE</button></span></div>
+      <div class="comms">
+        <div>
+          <div class="estado" id="estado">OFFLINE</div>
+          <div id="nivel"></div>
+        </div>
+        <div class="log" id="log"><div><em>--:--:--</em>aguardando transmissão…</div></div>
+      </div>
+    </section>
+    <section class="painel">
+      <div class="titulo">MÍDIA <b>áudio</b></div>
+      <div class="musica" id="musica">— silêncio —</div>
+      <div class="eq parado" id="eq"></div>
+    </section>
+    <section class="painel" id="painel-fone">
+      <div class="titulo">FONE <span><b id="fone-nome">—</b> <button class="engrenagem" id="b-cfg" title="configurar o fone">⚙</button></span></div>
+      <div class="bat"><div class="pilha fora" id="pilha"></div><span class="bat-txt" id="bat-txt">--</span></div>
+      <div class="linha"><span>VOLUME</span><div class="barra" id="g-fvol"><div style="width:0"></div></div><span id="fvol">--</span></div>
+      <div class="ticker" id="fone-obs">procurando fone…</div>
+    </section>
+    <section class="painel">
+      <div class="titulo">CORREIO <b>não lidos</b></div>
+      <div class="grande" id="mails">--</div>
+      <div class="ticker" id="mail-obs">IMAP não configurado</div>
+    </section>
+  </footer>
+</div>
+
+<div class="cfg" id="cfg"><div class="cfg-caixa"><button class="cfg-x" id="cfg-x">✕ FECHAR</button><iframe id="cfg-frame" title="fone ou bate-papo"></iframe></div></div>
+
+<script>
+const $ = id => document.getElementById(id);
+// ⚙ do painel FONE e 💬 BATE-PAPO do COMMS: abrem a página por cima do cockpit (Esc ou ✕ fecha)
+function cfg(abrir, pagina = "fone") { $("cfg").classList.toggle("aberto", abrir); $("cfg-frame").src = abrir ? pagina : "about:blank"; }
+document.addEventListener("click", e => {
+  if (e.target.id === "b-cfg") cfg(true, "fone");
+  if (e.target.id === "b-papo") cfg(true, "papo");
+  if (e.target.id === "cfg-x" || e.target.id === "cfg") cfg(false);
+  if (e.target.id === "b-code") {  // ⌨ VS CODE: a Torre abre o VS Code na pasta Mello
+    const b = e.target; b.classList.add("feito"); setTimeout(() => b.classList.remove("feito"), 1200);
+    fetch("comando", { method: "POST", headers: { "X-Pin": (E && E.pin_local) || "" }, body: JSON.stringify({ acao: "vscode" }) }).catch(() => {});
+  }
+});
+document.addEventListener("keydown", e => { if (e.key === "Escape") cfg(false); });
+const DIAS = ["DOMINGO", "SEGUNDA", "TERÇA", "QUARTA", "QUINTA", "SEXTA", "SÁBADO"];
+const MESES = ["JAN", "FEV", "MAR", "ABR", "MAI", "JUN", "JUL", "AGO", "SET", "OUT", "NOV", "DEZ"];
+const inicio = Date.now();
+let E = null, online = false, ultimoOk = 0;
+
+// --- barras do medidor de microfone e do equalizador
+for (let i = 0; i < 18; i++) $("nivel").appendChild(document.createElement("i"));
+for (let i = 0; i < 10; i++) $("pilha").appendChild(document.createElement("i"));
+for (let i = 0; i < 16; i++) { const b = document.createElement("i"); b.style.animationDelay = (i * 0.07 % 0.9) + "s"; b.style.animationDuration = (0.5 + (i * 37 % 50) / 100) + "s"; $("eq").appendChild(b); }
+
+// --- relógio
+const p2 = n => String(n).padStart(2, "0");
+function relogio() {
+  const d = new Date();
+  $("hm").textContent = `${p2(d.getHours())}:${p2(d.getMinutes())}`;
+  $("seg").textContent = `:${p2(d.getSeconds())}`;
+  $("dia").textContent = `${DIAS[d.getDay()]} · ${p2(d.getDate())} ${MESES[d.getMonth()]} ${d.getFullYear()}`;
+  $("utc").textContent = `UTC ${p2(d.getUTCHours())}:${p2(d.getUTCMinutes())}:${p2(d.getUTCSeconds())}Z`;
+  const up = Math.floor((Date.now() - inicio) / 1000);
+  $("uptime").textContent = `${p2(Math.floor(up / 3600))}:${p2(Math.floor(up / 60) % 60)}:${p2(up % 60)}`;
+}
+setInterval(relogio, 250); relogio();
+
+// --- "telemetria" decorativa
+const hex = () => Math.floor(Math.random() * 0xffff).toString(16).toUpperCase().padStart(4, "0");
+setInterval(() => {
+  $("ticker").textContent = Array.from({ length: 6 }, hex).join(" ") + "  ·  FREQ 118.200  ·  QNH 1013";
+}, 900);
+
+// --- radar
+const cv = $("radar"), cx = cv.getContext("2d");
+let ang = 0;
+const blips = Array.from({ length: 7 }, () => ({ a: Math.random() * 6.28, r: .25 + Math.random() * .65, v: 0 }));
+function radar() {
+  const W = cv.width, R = W / 2 - 16, C = W / 2;
+  cx.fillStyle = "rgba(7, 9, 6, .2)"; cx.fillRect(0, 0, W, W);   // rastro do fósforo
+  cx.strokeStyle = "rgba(141,255,106,.22)"; cx.lineWidth = 1;
+  for (let i = 1; i <= 4; i++) { cx.beginPath(); cx.arc(C, C, R * i / 4, 0, 6.283); cx.stroke(); }
+  cx.beginPath(); cx.moveTo(C - R, C); cx.lineTo(C + R, C); cx.moveTo(C, C - R); cx.lineTo(C, C + R); cx.stroke();
+  // marcas de grau
+  cx.strokeStyle = "rgba(141,255,106,.45)";
+  for (let g = 0; g < 360; g += 10) {
+    const a = g * Math.PI / 180, l = g % 30 ? 6 : 13;
+    cx.beginPath(); cx.moveTo(C + Math.sin(a) * R, C - Math.cos(a) * R); cx.lineTo(C + Math.sin(a) * (R - l), C - Math.cos(a) * (R - l)); cx.stroke();
+  }
+  cx.fillStyle = "rgba(141,255,106,.6)"; cx.font = "14px DejaVu Sans Mono"; cx.textAlign = "center"; cx.textBaseline = "middle";
+  [["N", 0], ["L", 90], ["S", 180], ["O", 270]].forEach(([t, g]) => { const a = g * Math.PI / 180; cx.fillText(t, C + Math.sin(a) * (R + 9), C - Math.cos(a) * (R + 9)); });
+  // varredura
+  const grad = cx.createConicGradient ? cx.createConicGradient(ang - Math.PI / 2 - 0.6, C, C) : null;
+  if (grad) {
+    grad.addColorStop(0, "rgba(141,255,106,0)"); grad.addColorStop(0.095, "rgba(141,255,106,.28)"); grad.addColorStop(0.096, "rgba(141,255,106,0)");
+    cx.fillStyle = grad; cx.beginPath(); cx.moveTo(C, C); cx.arc(C, C, R, ang - Math.PI / 2 - 0.6, ang - Math.PI / 2); cx.fill();
+  }
+  cx.strokeStyle = "rgba(141,255,106,.9)"; cx.lineWidth = 2;
+  cx.beginPath(); cx.moveTo(C, C); cx.lineTo(C + Math.sin(ang) * R, C - Math.cos(ang) * R); cx.stroke();
+  // blips acendem quando a varredura passa
+  blips.forEach(b => {
+    const d = ((ang - b.a) % 6.283 + 6.283) % 6.283;
+    if (d < 0.08) b.v = 1;
+    b.v *= 0.985;
+    if (b.v > 0.05) { cx.fillStyle = `rgba(141,255,106,${b.v})`; cx.beginPath(); cx.arc(C + Math.sin(b.a) * R * b.r, C - Math.cos(b.a) * R * b.r, 4, 0, 6.283); cx.fill(); }
+  });
+  // vento: marcador âmbar na borda, na direção DE ONDE o vento vem, apontando para dentro
+  if (E && E.remada) {
+    const a = E.remada.direcao_graus * Math.PI / 180, pulso = .6 + .4 * Math.sin(Date.now() / 300);
+    const bx = C + Math.sin(a) * (R - 2), by = C - Math.cos(a) * (R - 2);
+    cx.fillStyle = `rgba(255,177,42,${pulso})`; cx.strokeStyle = "rgba(255,177,42,.9)"; cx.lineWidth = 2;
+    cx.beginPath(); cx.moveTo(C + Math.sin(a) * (R - 34), C - Math.cos(a) * (R - 34));
+    cx.lineTo(bx + Math.sin(a + 1.57) * 11, by - Math.cos(a + 1.57) * 11); cx.lineTo(bx + Math.sin(a - 1.57) * 11, by - Math.cos(a - 1.57) * 11); cx.fill();
+    cx.beginPath(); cx.arc(C, C, R - 2, a - Math.PI / 2 - .18, a - Math.PI / 2 + .18); cx.stroke();
+    cx.font = "15px DejaVu Sans Mono";
+    cx.fillText(`VENTO ${E.remada.direcao.toUpperCase()} ${E.remada.vento}kn`, C + Math.sin(a) * (R - 62), C - Math.cos(a) * (R - 62));
+  }
+  ang = (ang + 0.022) % 6.283;
+  requestAnimationFrame(radar);
+}
+cx.fillStyle = "#070906"; cx.fillRect(0, 0, cv.width, cv.height); radar();
+
+// --- gráfico do dia (vento e rajada)
+function grafico(r) {
+  const g = $("grafico"), c = g.getContext("2d"), W = g.width, H = g.height, n = r.horas.length;
+  const max = Math.max(20, ...r.serie_rajada) * 1.1, x = i => 20 + i * (W - 30) / (n - 1), y = v => H - 22 - v / max * (H - 40);
+  c.clearRect(0, 0, W, H);
+  const j0 = r.horas.indexOf(r.janela[0]), j1 = r.horas.indexOf(r.janela[1]);
+  if (j0 >= 0 && j1 >= 0) { c.fillStyle = "rgba(141,255,106,.10)"; c.fillRect(x(j0), 6, x(j1) - x(j0), H - 28); }
+  c.strokeStyle = "rgba(255,90,60,.5)"; c.setLineDash([4, 5]); c.beginPath(); c.moveTo(20, y(r.limites.boa.rajada_kn)); c.lineTo(W - 10, y(r.limites.boa.rajada_kn)); c.stroke(); c.setLineDash([]);
+  [["serie_rajada", "#ffb12a"], ["serie_vento", "#8dff6a"]].forEach(([k, cor]) => {
+    c.strokeStyle = cor; c.lineWidth = 2.5; c.shadowColor = cor; c.shadowBlur = 8; c.beginPath();
+    r[k].forEach((v, i) => i ? c.lineTo(x(i), y(v)) : c.moveTo(x(i), y(v))); c.stroke(); c.shadowBlur = 0;
+  });
+  const agora = new Date().getHours(), ia = r.horas.indexOf(agora);
+  if (ia >= 0) { c.strokeStyle = "rgba(214,245,198,.7)"; c.lineWidth = 1; c.beginPath(); c.moveTo(x(ia), 4); c.lineTo(x(ia), H - 22); c.stroke(); }
+  c.fillStyle = "rgba(141,255,106,.55)"; c.font = "16px DejaVu Sans Mono"; c.textAlign = "center";
+  r.horas.forEach((h, i) => { if (h % 3 === 0) c.fillText(h + "h", x(i), H - 4); });
+}
+
+// --- ondas do dia (barras)
+function ondas(r) {
+  const g = $("ondas"), c = g.getContext("2d"), W = g.width, H = g.height, n = r.horas.length, w = (W - 20) / n;
+  const max = Math.max(1.5, ...r.serie_onda.filter(v => v != null)) * 1.1, agora = new Date().getHours();
+  c.clearRect(0, 0, W, H);
+  r.serie_onda.forEach((v, i) => {
+    if (v == null) return;
+    const h = v / max * (H - 30), cor = v > r.limites.media.onda_m ? "#ff5a3c" : v > r.limites.boa.onda_m ? "#ffb12a" : "#8dff6a";
+    c.fillStyle = cor; c.globalAlpha = r.horas[i] === agora ? 1 : .55; c.fillRect(10 + i * w + 2, H - 20 - h, w - 4, h);
+  });
+  c.globalAlpha = 1; c.fillStyle = "rgba(141,255,106,.55)"; c.font = "18px DejaVu Sans Mono"; c.textAlign = "center";
+  r.horas.forEach((h, i) => { if (h % 3 === 0) c.fillText(h + "h", 10 + i * w + w / 2, H - 2); });
+}
+
+// --- preencher com o estado do Torre
+function barra(el, valor, max) { el.style.width = Math.max(0, Math.min(100, valor / max * 100)) + "%"; }
+function gauge(id, valor, lim, max) {
+  const b = $(id); b.firstElementChild.style.width = Math.min(100, valor / max * 100) + "%";
+  b.querySelectorAll(".marca-boa,.marca-lim").forEach(m => m.remove());
+  [["marca-boa", lim.boa], ["marca-lim", lim.media]].forEach(([cls, v]) => { const m = document.createElement("span"); m.className = cls; m.style.left = Math.min(99, v / max * 100) + "%"; b.appendChild(m); });
+}
+function luz(id, cls) { $(id).className = "luz " + (cls || ""); }
+
+function pintar() {
+  luz("l-link", online ? "on" : "err");
+  const est = online ? E.estado : "offline";
+  $("estado").textContent = { escutando: "● ESCUTANDO", ouvindo: "◉ OUVINDO PEDIDO", conversa: "◉ CONVERSA · FALE", pesquisando: "◌ PESQUISANDO", reiniciando: "↻ REINICIANDO", falando: "▶ TRANSMITINDO", pensando: "◌ PROCESSANDO", aguardando: "◌ AGUARDANDO PEDIDO", iniciando: "… INICIANDO", desligado: "■ DESLIGADO", offline: "■ SEM LINK" }[est] || est.toUpperCase();
+  $("estado").className = "estado " + est;
+  luz("l-mic", !online ? "" : E.estado === "escutando" ? "on" : "warn");
+  // medidor do microfone
+  const nivel = online ? E.nivel : 0;
+  [...$("nivel").children].forEach((b, i) => {
+    const acesa = i < nivel / 100 * 18 + (E && E.estado === "falando" ? Math.random() * 10 : 0);
+    b.style.height = (20 + i * 4.4) + "%"; b.style.background = acesa ? (i > 13 ? "var(--vermelho)" : i > 9 ? "var(--ambar)" : "var(--verde)") : "var(--verde-3)";
+  });
+  if (!E) return;
+  // "Torre, fechar": a janela do cockpit se fecha sozinha (depois de mostrar DESLIGADO)
+  if (E.fechar && E.estado === "desligado" && !window.fechando) { window.fechando = true; setTimeout(() => window.close(), 1500); }
+  terminal(E);
+  // celular: endereço + PIN no título do terminal; luz acesa quando o celular está conectado
+  luz("l-cel", E.celular ? (E.celular.conectado ? "on" : "") : "");
+  if (E.celular) $("cel-end").innerHTML = `CELULAR <b>${esc(E.celular.endereco)}</b> · PIN <b>${esc(E.celular.pin)}</b>${E.celular.conectado ? " · conectado" : ""}`;
+  // log
+  if (E.log && E.log.length) $("log").innerHTML = E.log.slice(-4).reverse().map(l => `<div class="${l.tipo}"><em>${l.hora}</em>${l.tipo === "ouviu" ? "◄ " : "► "}${l.texto.replace(/</g, "&lt;")}</div>`).join("");
+  // clima
+  const c = E.clima;
+  luz("l-met", c ? "on" : "warn");
+  if (c) {
+    $("cidade").textContent = c.cidade.toUpperCase(); $("temp").textContent = c.agora; $("ceu").textContent = c.ceu;
+    $("minmax").textContent = `${c.min}/${c.max}°`; barra($("b-temp"), c.agora - 10, 30);
+    $("chuva").textContent = c.chuva + "%"; barra($("b-chuva"), c.chuva, 100);
+    $("umid").textContent = c.umidade + "%"; barra($("b-umid"), c.umidade, 100);
+    $("vagora").textContent = c.vento + "kn"; barra($("b-vagora"), c.vento, 30);
+  }
+  // remada
+  const r = E.remada;
+  luz("l-mar", r ? (r.nota === "boa" ? "on" : r.nota === "media" ? "warn" : "err") : "");
+  if (r) {
+    $("pico").textContent = r.pico.toUpperCase();
+    $("selo").textContent = { boa: "BOA", media: "MÉDIA", ruim: "RUIM" }[r.nota]; $("selo").className = "selo " + r.nota;
+    $("janela").innerHTML = `janela ${r.janela[0]}h–${r.janela[1]}h<br>vento de ${r.direcao}`;
+    $("vento").textContent = r.vento + "kn"; gauge("g-vento", r.vento, { boa: r.limites.boa.vento_kn, media: r.limites.media.vento_kn }, 25);
+    $("rajada").textContent = r.rajada + "kn"; gauge("g-rajada", r.rajada, { boa: r.limites.boa.rajada_kn, media: r.limites.media.rajada_kn }, 30);
+    $("onda").textContent = r.onda.toFixed(1) + "m"; gauge("g-onda", r.onda, { boa: r.limites.boa.onda_m, media: r.limites.media.onda_m }, 2);
+    $("periodo").textContent = r.periodo + "s"; $("melhor").textContent = r.melhor_hora + "h";
+    grafico(r);
+  }
+  // sistema (real)
+  const s = E.sistema;
+  if (s) {
+    $("ram").textContent = s.ram + "%"; $("cpu").textContent = s.cpu + "%"; $("livre").textContent = s.ram_livre_gb + " GB";
+    gauge("g-ram", s.ram, { boa: 70, media: 85 }, 100); gauge("g-cpu", s.cpu, { boa: 70, media: 90 }, 100);
+    $("g-ram").className = "barra" + (s.ram > 85 ? " ambar" : ""); $("g-cpu").className = "barra" + (s.cpu > 90 ? " ambar" : "");
+  }
+  if (r) ondas(r);
+  // mídia
+  $("musica").textContent = E.musica || "— silêncio —"; $("eq").className = "eq" + (E.musica ? "" : " parado");
+  // fone de ouvido
+  const f = E.fone, conectado = f && f.bluetooth, bat = conectado ? f.bateria : null;
+  const nivelBat = bat == null ? "" : bat <= 15 ? "fim" : bat <= 40 ? "meia" : "";
+  luz("l-fone", !conectado ? "" : bat != null && bat <= 15 ? "err" : bat != null && bat <= 40 ? "warn" : "on");
+  $("fone-nome").textContent = conectado ? f.saida.toUpperCase() : "DESCONECTADO";
+  $("pilha").className = "pilha " + (conectado ? nivelBat : "fora");
+  [...$("pilha").children].forEach((g, i) => g.className = bat != null && i < Math.ceil(bat / 10) ? "on" : "");
+  $("bat-txt").textContent = bat == null ? "--" : bat + "%"; $("bat-txt").className = "bat-txt " + nivelBat;
+  if (f) { $("fvol").textContent = f.mudo ? "MUDO" : (f.volume ?? "--") + "%"; $("g-fvol").firstElementChild.style.width = (f.mudo ? 0 : f.volume || 0) + "%"; }
+  $("fone-obs").textContent = !f ? "PROCURANDO FONE…" : conectado ? `${f.codec || "?"} · ${f.perfil || "BT"} · MIC DO PC`.toUpperCase() : `SOM NO ${f.saida}`.toUpperCase();
+  // correio
+  luz("l-mail", E.emails === null ? "" : E.emails > 0 ? "warn" : "on");
+  $("mails").textContent = E.emails === null ? "--" : E.emails;
+  $("mail-obs").textContent = E.emails === null ? "IMAP NÃO CONFIGURADO" : E.emails ? "MENSAGENS AGUARDANDO" : "CAIXA LIMPA";
+}
+
+// --- terminalzinho: só redesenha quando chega linha nova (para a linha nova acender)
+const esc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;");
+const ICONE = { ok: "✔", info: "…", erro: "✖", musica: "♪", ouviu: "◄" };
+let termVisto = "", termQtd = 0;
+function terminal(E) {
+  const linhas = E.term || [], chave = linhas.length + (linhas.length ? linhas[linhas.length - 1].hora + linhas[linhas.length - 1].msg : "");
+  if (linhas.length && chave !== termVisto) {
+    const novas = termVisto ? Math.max(1, linhas.length - termQtd) : 0;
+    $("term").innerHTML = linhas.map((l, i) =>
+      `<div class="l ${l.status}${i >= linhas.length - novas ? " novo" : ""}"><em>${l.hora}</em> <i>${ICONE[l.status] || "·"}</i> ${l.cmd ? `<b>${esc(l.cmd)}</b>` : ""}${esc(l.msg)}</div>`).join("");
+    termVisto = chave; termQtd = linhas.length;
+  }
+  // linha de comando ao vivo: o que a Torre está ouvindo enquanto você fala com ela
+  const ouvindo = ["ouvindo", "aguardando"].includes(E.estado);
+  $("prompt").innerHTML = E.estado === "conversa" ? `torre&gt; <span class="dica">● gravando a sua pergunta (fale à vontade)</span><span class="cursor">▌</span>`
+    : E.estado === "pesquisando" ? `torre&gt; <span class="dica">pesquisando…</span><span class="cursor">▌</span>`
+    : ouvindo
+    ? `torre&gt; ${esc(E.parcial || "")}<span class="cursor">▌</span>`
+    : E.estado === "falando" ? `torre&gt; <span class="dica">${esc(E.falou || "")}</span>`
+    : `torre&gt; <span class="cursor">▌</span> <span class="dica">diga “torre” + pedido</span>`;
+}
+
+async function buscar() {
+  try {
+    const r = await fetch("estado.json", { cache: "no-store" });
+    E = await r.json(); online = true; ultimoOk = Date.now();
+  } catch { online = Date.now() - ultimoOk < 3000; }
+  pintar();
+}
+setInterval(buscar, 300); buscar();
+</script>
+</body>
+</html>
